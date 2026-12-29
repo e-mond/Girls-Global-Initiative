@@ -44,6 +44,12 @@ export async function saveReportPdfUpload(input: {
   if (validationError) {
     throw new Error(validationError);
   }
+  if (
+    input.bytes.byteLength < 5 ||
+    input.bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
+  ) {
+    throw new Error("The uploaded file is not a valid PDF document.");
+  }
 
   const safeBase =
     input.filename

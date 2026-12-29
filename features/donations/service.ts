@@ -555,7 +555,10 @@ export function mapPaystackGatewayStatus(
   }
 }
 
-export async function verifyPaystackTransaction(reference: string): Promise<{
+export async function verifyPaystackTransaction(
+  reference: string,
+  expected?: { amountMinor: number; currency: string },
+): Promise<{
   outcome: PaystackVerifyOutcome;
   success: boolean;
   channel?: string;
@@ -574,9 +577,37 @@ export async function verifyPaystackTransaction(reference: string): Promise<{
       },
     );
     const json = (await response.json()) as {
-      data?: { status?: string; channel?: string; paid_at?: string };
+      status?: boolean;
+      data?: {
+        status?: string;
+        channel?: string;
+        paid_at?: string;
+        amount?: number;
+        currency?: string;
+        reference?: string;
+      };
     };
     const outcome = mapPaystackGatewayStatus(json.data?.status);
+    if (outcome === "success" && expected) {
+      const paidAmount = Number(json.data?.amount);
+      const paidCurrency = (json.data?.currency ?? "GHS").toUpperCase();
+      const returnedRef = json.data?.reference;
+      if (
+        !Number.isFinite(paidAmount) ||
+        paidAmount !== expected.amountMinor ||
+        paidCurrency !== expected.currency.toUpperCase() ||
+        (returnedRef && returnedRef !== reference)
+      ) {
+        console.error("[donations] Paystack verify amount/currency mismatch", {
+          reference,
+          expectedAmount: expected.amountMinor,
+          paidAmount,
+          expectedCurrency: expected.currency,
+          paidCurrency,
+        });
+        return { outcome: "failed", success: false };
+      }
+    }
     return {
       outcome,
       success: outcome === "success",

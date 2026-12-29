@@ -17,11 +17,33 @@ export const updateStaffUserSchema = z.object({
   resendInvite: z.boolean().optional(),
 });
 
+function isSafeHttpOrRelativeUrl(value: string): boolean {
+  if (!value) return true;
+  if (value.startsWith("/")) return !value.startsWith("//");
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+const safeOptionalUrl = (max: number, defaultValue = "") =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .default(defaultValue)
+    .refine(isSafeHttpOrRelativeUrl, {
+      message: "Enter a valid https:// URL or relative path starting with /.",
+    });
+
 export const siteSettingsSchema = z.object({
-  socialFacebook: z.string().trim().max(300).optional().default(""),
-  socialInstagram: z.string().trim().max(300).optional().default(""),
-  socialTiktok: z.string().trim().max(300).optional().default(""),
-  socialLinkedin: z.string().trim().max(300).optional().default(""),
+  socialFacebook: safeOptionalUrl(300),
+  socialInstagram: safeOptionalUrl(300),
+  socialTiktok: safeOptionalUrl(300),
+  socialLinkedin: safeOptionalUrl(300),
   footerContactEmail: z
     .string()
     .trim()
@@ -33,16 +55,11 @@ export const siteSettingsSchema = z.object({
     }),
   seoDefaultTitle: z.string().trim().max(120).optional().default(""),
   seoDefaultDescription: z.string().trim().max(300).optional().default(""),
-  ctaDonateUrl: z.string().trim().max(300).optional().default("/get-involved/donate"),
-  ctaVolunteerUrl: z
-    .string()
-    .trim()
-    .max(300)
-    .optional()
-    .default("/get-involved/volunteer"),
-  ctaPartnerUrl: z.string().trim().max(300).optional().default("/partner"),
-  storyVideoEmbedUrl: z.string().trim().max(500).optional().default(""),
-  founderVideoEmbedUrl: z.string().trim().max(500).optional().default(""),
+  ctaDonateUrl: safeOptionalUrl(300, "/get-involved/donate"),
+  ctaVolunteerUrl: safeOptionalUrl(300, "/get-involved/volunteer"),
+  ctaPartnerUrl: safeOptionalUrl(300, "/partner"),
+  storyVideoEmbedUrl: safeOptionalUrl(500),
+  founderVideoEmbedUrl: safeOptionalUrl(500),
 });
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;

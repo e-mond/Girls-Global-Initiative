@@ -4,21 +4,59 @@ import { structureReportFromText } from "@/features/reports/structure-from-text"
 import type { ExtractedReportDraft } from "@/features/reports/types";
 
 function resolveLocalPdfPath(source: string): string | null {
+  const publicRoot = path.resolve(process.cwd(), "public");
   try {
-    if (source.startsWith("/")) {
-      return path.join(process.cwd(), "public", source.replace(/^\//, ""));
+    let relative: string | null = null;
+    if (source.startsWith("/") && !source.startsWith("//")) {
+      relative = source.replace(/^\/+/, "");
+    } else {
+      const url = new URL(source);
+      if (
+        url.hostname.includes("girlsglobalinitiative.org") ||
+        url.hostname === "localhost"
+      ) {
+        relative = url.pathname.replace(/^\/+/, "");
+      }
     }
-    const url = new URL(source);
-    if (
-      url.hostname.includes("girlsglobalinitiative.org") ||
-      url.hostname === "localhost"
-    ) {
-      return path.join(process.cwd(), "public", url.pathname.replace(/^\//, ""));
+    if (!relative) return null;
+    const resolved = path.resolve(publicRoot, relative);
+    if (!resolved.startsWith(publicRoot + path.sep)) {
+      return null;
     }
+    return resolved;
   } catch {
     // not a URL
   }
   return null;
+}
+
+function isDisallowedRemoteHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  if (
+    lower === "localhost" ||
+    lower === "0.0.0.0" ||
+    lower === "::1" ||
+    lower.endsWith(".local") ||
+    lower.endsWith(".internal")
+  ) {
+    return true;
+  }
+  // Block IPv4 loopback, private, and link-local ranges (including 169.254.169.254 metadata).
+  const ipv4 = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [, a, b] = ipv4.map(Number);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function readPdfBuffer(source: string): Promise<Buffer> {
@@ -31,7 +69,17 @@ async function readPdfBuffer(source: string): Promise<Buffer> {
     }
   }
 
-  const response = await fetch(source);
+  let parsed: URL;
+  try {
+    parsed = new URL(source);
+  } catch {
+    throw new Error("Provide a valid PDF path or HTTPS URL.");
+  }
+  if (parsed.protocol !== "https:" || isDisallowedRemoteHost(parsed.hostname)) {
+    throw new Error("Remote PDF sources must use a public HTTPS URL.");
+  }
+
+  const response = await fetch(parsed.toString(), { redirect: "error" });
   if (!response.ok) {
     throw new Error("Could not download the source PDF.");
   }
@@ -42,7 +90,11 @@ async function readPdfBuffer(source: string): Promise<Buffer> {
   ) {
     throw new Error("The source URL did not return a PDF file.");
   }
-  return Buffer.from(await response.arrayBuffer());
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.byteLength < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    throw new Error("The source file is not a valid PDF document.");
+  }
+  return buffer;
 }
 
 function tablesToMarkdown(

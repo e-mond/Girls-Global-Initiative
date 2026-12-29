@@ -157,6 +157,79 @@ function tableFor(entity: ContentEntity) {
   }
 }
 
+const WRITABLE_FIELDS: Record<ContentEntity, readonly string[]> = {
+  pillars: ["slug", "title", "description", "detail", "icon", "colour", "sortOrder", "status", "publishedAt"],
+  team_members: [
+    "name",
+    "roleTitle",
+    "bio",
+    "photoMediaId",
+    "quote",
+    "callout1Title",
+    "callout1Body",
+    "callout2Title",
+    "callout2Body",
+    "callout3Title",
+    "callout3Body",
+    "isFounder",
+    "sortOrder",
+    "status",
+    "publishedAt",
+  ],
+  challenge_tags: ["label", "icon", "sortOrder", "status", "publishedAt"],
+  gallery_items: ["title", "caption", "location", "imageMediaId", "imageUrl", "badge", "sortOrder", "status", "publishedAt"],
+  testimonials: ["quote", "attribution", "roleLabel", "sortOrder", "status", "publishedAt"],
+  advocacy_content: ["title", "body", "sortOrder", "status", "publishedAt"],
+  news_posts: [
+    "title",
+    "slug",
+    "summary",
+    "body",
+    "imageUrl",
+    "publishedOn",
+    "kind",
+    "attachmentUrl",
+    "extractionStatus",
+    "extractionNotes",
+    "extractedRaw",
+    "sortOrder",
+    "status",
+    "publishedAt",
+  ],
+  events: [
+    "title",
+    "slug",
+    "summary",
+    "body",
+    "location",
+    "startsOn",
+    "endsOn",
+    "imageUrl",
+    "hostLabel",
+    "programmeStatus",
+    "timezone",
+    "revisedStartsOn",
+    "statusNote",
+    "sortOrder",
+    "status",
+    "publishedAt",
+  ],
+};
+
+function pickWritableFields(
+  entity: ContentEntity,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  const allowed = new Set(WRITABLE_FIELDS[entity]);
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (allowed.has(key)) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 function asDateOrNull(value: unknown): Date | null {
   if (value == null || value === "") return null;
   if (value instanceof Date) {
@@ -233,16 +306,17 @@ export async function createContent(
   input: Record<string, unknown>,
   actorId: string | null,
 ): Promise<ContentRecord> {
+  const safeInput = pickWritableFields(entity, input);
   const now = new Date();
-  const initialStatus = (input.status as ContentStatus) ?? "draft";
+  const initialStatus = (safeInput.status as ContentStatus) ?? "draft";
   const payload = {
-    ...input,
+    ...safeInput,
     status: initialStatus,
     createdById: actorId,
     updatedById: actorId,
     publishedAt:
       initialStatus === "published" || initialStatus === "scheduled"
-        ? asDateOrNull(input.publishedAt) ?? now
+        ? asDateOrNull(safeInput.publishedAt) ?? now
         : null,
     createdAt: now,
     updatedAt: now,
@@ -280,16 +354,17 @@ export async function updateContent(
     return null;
   }
 
-  const nextStatus = (input.status as ContentStatus | undefined) ?? existing.status;
+  const safeInput = pickWritableFields(entity, input);
+  const nextStatus = (safeInput.status as ContentStatus | undefined) ?? existing.status;
   const now = new Date();
   let publishedAt: Date | null = null;
   if (nextStatus === "published") {
     publishedAt =
-      asDateOrNull(input.publishedAt) ??
+      asDateOrNull(safeInput.publishedAt) ??
       (existing.publishedAt ? new Date(existing.publishedAt) : now);
   } else if (nextStatus === "scheduled") {
     publishedAt =
-      asDateOrNull(input.publishedAt) ??
+      asDateOrNull(safeInput.publishedAt) ??
       (existing.publishedAt ? new Date(existing.publishedAt) : now);
   } else if (nextStatus === "archived") {
     publishedAt = existing.publishedAt
@@ -297,8 +372,8 @@ export async function updateContent(
       : null;
   }
 
-  if ("publishedAt" in input && nextStatus !== "draft") {
-    const explicit = asDateOrNull(input.publishedAt);
+  if ("publishedAt" in safeInput && nextStatus !== "draft") {
+    const explicit = asDateOrNull(safeInput.publishedAt);
     if (explicit && (nextStatus === "published" || nextStatus === "scheduled")) {
       publishedAt = explicit;
     }
@@ -308,7 +383,7 @@ export async function updateContent(
   if (!db) {
     const updated: ContentRecord = {
       ...existing,
-      ...input,
+      ...safeInput,
       status: nextStatus,
       updatedAt: now.toISOString(),
       publishedAt: publishedAt ? publishedAt.toISOString() : null,
@@ -323,7 +398,7 @@ export async function updateContent(
   const [row] = await db
     .update(table)
     .set({
-      ...input,
+      ...safeInput,
       status: nextStatus,
       updatedById: actorId,
       publishedAt,

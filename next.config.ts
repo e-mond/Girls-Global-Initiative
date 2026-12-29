@@ -39,10 +39,14 @@ const nextConfig: NextConfig = {
   // Docker image uses standalone; Cloudflare OpenNext uses default Next output.
   ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
   images: {
-    // Allow local public assets. Omit `search` so `?v=` cache-busters are
-    // permitted by the matcher; runtime mappers still strip search for the
-    // Cloudflare image optimizer when serving CMS imageUrl values.
+    // Allow local public assets and Cloudinary-hosted CMS media.
     localPatterns: [{ pathname: "/**" }],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+      },
+    ],
   },
   async headers() {
     return [

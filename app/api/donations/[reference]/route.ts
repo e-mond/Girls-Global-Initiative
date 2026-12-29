@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, clientIp } from "@/features/submissions/rate-limit";
 import {
   findDonationByReference,
   markDonationOutcome,
@@ -10,9 +11,20 @@ import {
 type RouteContext = { params: Promise<{ reference: string }> };
 
 /** Soft verify used by the thanks page when webhook is delayed. */
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
+  const limited = checkRateLimit(`donation:verify:${clientIp(request)}`, 20, 60_000);
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: { message: "Too many requests. Please try again shortly." } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limited.retryAfterSec) },
+      },
+    );
+  }
+
   const { reference } = await context.params;
-  if (!reference) {
+  if (!reference || reference.length > 64) {
     return NextResponse.json(
       { error: { message: "Reference required." } },
       { status: 400 },
@@ -35,7 +47,10 @@ export async function GET(_request: Request, context: RouteContext) {
     record.frequency === "one_time" &&
     record.method === "paystack"
   ) {
-    const verified = await verifyPaystackTransaction(reference);
+    const verified = await verifyPaystackTransaction(reference, {
+      amountMinor: record.amountMinor,
+      currency: record.currency,
+    });
     if (verified.outcome === "success") {
       record =
         (await markDonationSuccess({

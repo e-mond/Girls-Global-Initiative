@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     data?: {
       id?: number | string;
       reference?: string;
+      amount?: number;
+      currency?: string;
       channel?: string;
       paid_at?: string;
       customer?: { email?: string };
@@ -55,6 +57,30 @@ export async function POST(request: Request) {
         scheduleDonationThankYou(existing);
       }
       return NextResponse.json({ received: true, duplicate: true });
+    }
+
+    const paidAmount = Number(event.data?.amount);
+    const paidCurrency = (event.data?.currency ?? existing.currency).toUpperCase();
+    if (
+      !Number.isFinite(paidAmount) ||
+      paidAmount !== existing.amountMinor ||
+      paidCurrency !== existing.currency.toUpperCase()
+    ) {
+      await writeAuditLog({
+        actorUserId: null,
+        action: "donation.webhook_mismatch",
+        entityType: "donation",
+        entityId: existing.id,
+        summary: "Paystack charge.success rejected due to amount or currency mismatch",
+        metadata: {
+          reference,
+          expectedAmount: existing.amountMinor,
+          paidAmount: Number.isFinite(paidAmount) ? paidAmount : null,
+          expectedCurrency: existing.currency,
+          paidCurrency,
+        },
+      });
+      return NextResponse.json({ received: true, mismatch: true });
     }
 
     const updated = await markDonationSuccess({
