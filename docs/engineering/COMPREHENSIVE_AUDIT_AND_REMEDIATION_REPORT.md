@@ -209,7 +209,7 @@ Security posture, payment integrity, file-handling safety, and Gallery UX are su
 | ESLint | **PASSED** | `npm.cmd run lint` (`LINT_EXIT=0`) | Zero errors/warnings |
 | TypeScript | **PASSED** | `npm.cmd run type-check` (`TSC_EXIT=0`) | Zero errors |
 | Full Playwright suite | **PASSED** | `npx.cmd playwright test` (`PW_EXIT=0`) | **79/79** tests passed in 23.3s against `next start` (`127.0.0.1:3000`), including 14 adversarial security & Gallery tests |
-| Cypress E2E suite | **BLOCKED** | `npm.cmd run test:e2e` (`CY_EXIT=1`) | Cypress `16.1.0` binary is not installed in `C:\Users\eddie\AppData\Local\Cypress\Cache\16.1.0\Cypress` |
+| Cypress E2E suite | **PASSED** | `npm.cmd run test:e2e` (`CY_EXIT=0`) | **1/1** spec passed (`cypress/e2e/home.cy.ts`, 3s) against `next start` (`127.0.0.1:3000`) with Cypress `16.1.0` |
 | Next.js production build | **PASSED** | `npm.cmd run build` (exit `0`) | 94/94 static/SSG/dynamic routes compiled |
 | Cloudflare OpenNext build | **PASSED** | `npm.cmd run cf:build` (exit `0`) | `@opennextjs/cloudflare@1.20.13` built `.open-next/worker.js` cleanly |
 | Cloudflare live preview / deploy | **BLOCKED** | — | Requires owner/CI Cloudflare credentials; CI workflow `.github/workflows/ci.yml` triggers only on `push`/`pull_request` to `main` |

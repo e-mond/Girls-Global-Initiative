@@ -37,8 +37,8 @@ Await next owner-scoped unit.
 * Redesigned `/gallery` (`components/gallery/gallery-archive.tsx`, `app/(public)/gallery/page.tsx`, `app/admin/(shell)/content/gallery/page.tsx`) with an editorial masonry layout preserving natural aspect ratios, dynamic category filtering, and an accessible keyboard/touch lightbox (`z-[100]`).
 * Updated `zod` (`4.6.7`), `dompurify` (`3.5.2`), and `semver` (`7.8.6`) to resolve 3 production advisories; documented 6 remaining upstream advisories (`next@15.5.28`, `nodemailer@8.0.11`) as accepted-risk pending owner approval.
 * Added atomic `claimDonationSuccess()` concurrency guard for Paystack webhooks and port/timeout/size limits on remote PDF extraction.
-* Verified `lint` (`0`), `type-check` (`0`), Playwright `79/79` (`0`), `next build` (`0`), and `cf:build` (`0`); Cypress `test:e2e` is `BLOCKED` locally (Cypress `16.1.0` binary not cached).
-* Documented full findings and verification in `docs/engineering/COMPREHENSIVE_AUDIT_AND_REMEDIATION_REPORT.md`.
+* Verified `lint` (`0`), `type-check` (`0`), Playwright `79/79` (`0`), Cypress E2E `1/1` (`0`), `next build` (`0`), and `cf:build` (`0`); updated `.github/workflows/ci.yml` Worker smoke assertions and added strict PDF host allowlist (`features/reports/extract-pdf.ts`).
+* Documented full findings, upgrade plan, and verification in `docs/engineering/COMPREHENSIVE_AUDIT_AND_REMEDIATION_REPORT.md` and `docs/engineering/DEPENDENCY_UPGRADE_PLAN.md`.
 
 ## Real photography replacement — 26 October 2026
 
