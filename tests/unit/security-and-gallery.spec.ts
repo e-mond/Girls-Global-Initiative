@@ -5,6 +5,7 @@ import {
   resolveSafeMediaPath,
 } from "../../features/content/media-service";
 import {
+  claimDonationSuccess,
   createDonation,
   markDonationSuccess,
   verifyPaystackSignature,
@@ -67,6 +68,8 @@ test.describe("SSRF protection on remote PDF extraction", () => {
       "https://[fd00::1]/report.pdf",
       "https://[::ffff:127.0.0.1]/report.pdf",
       "https://metadata.internal/report.pdf",
+      "https://res.cloudinary.com:8443/report.pdf",
+      "https://user:pass@res.cloudinary.com/report.pdf",
     ]) {
       expect(() => validateRemotePdfUrl(bad)).toThrow();
     }
@@ -160,6 +163,26 @@ test.describe("Paystack webhook signature and idempotency", () => {
     expect(first?.status).toBe("success");
     expect(second?.status).toBe("success");
     expect(second?.paystackEventId).toBe("evt_1");
+  });
+
+  test("claimDonationSuccess allows only one concurrent transition to success", async () => {
+    const ref = `GGI-CONC-${Date.now()}`;
+    await createDonation({
+      reference: ref,
+      amountMinor: 10000,
+      frequency: "one_time",
+      donorName: "Concurrent Donor",
+      donorEmail: "conc@example.com",
+      isAnonymous: false,
+    });
+    const [a, b] = await Promise.all([
+      claimDonationSuccess({ reference: ref, paystackEventId: "evt_a" }),
+      claimDonationSuccess({ reference: ref, paystackEventId: "evt_b" }),
+    ]);
+    const transitions = [a.transitioned, b.transitioned].filter(Boolean);
+    expect(transitions).toHaveLength(1);
+    expect(a.record?.status).toBe("success");
+    expect(b.record?.status).toBe("success");
   });
 });
 

@@ -188,31 +188,35 @@ Security posture, payment integrity, file-handling safety, and Gallery UX are su
 
 ---
 
-## N. Final Independent Verification
+## N. Final Independent Pre-Merge Verification
 
 **Verification Date:** 29 December 2026  
 **Verified Branch:** `feature/audit-and-remediation` (merge base `ef64cb94651a46ad047f0f116d7b497c524246d5` on `main`)  
+**Pull Request Status:** No open PR exists on GitHub (`gh pr list --head feature/audit-and-remediation` returned `[]`).
 
-### 1. Gaps Found & Fixed During Final Verification
-1. **IPv6 & CGNAT SSRF Gap (`features/reports/extract-pdf.ts`):** `isDisallowedRemoteHost` previously checked `::1` without brackets and did not block IPv6 unique-local (`fc00::/7`, `fd00::/8`), link-local (`fe80::/10`), IPv4-mapped IPv6 (`::ffff:`), or CGNAT (`100.64.0.0/10`) addresses. Hardened `isDisallowedRemoteHost` and exported `validateRemotePdfUrl` with unit coverage.
-2. **Null-Byte Media Path Guard (`features/content/media-service.ts`):** Added explicit null-byte rejection in `resolveSafeMediaPath`.
-3. **Gallery Lightbox Focus Trap & Broken Image Fallback (`components/gallery/gallery-archive.tsx`):** Added `Tab` / `Shift+Tab` focus cycling inside the lightbox `role="dialog"` and per-item `onError` fallback (`"Photograph unavailable"`) so broken CMS image URLs degrade gracefully.
+### 1. Additional Fixes Applied During Pre-Merge Verification
+1. **Dependency Patch Updates (`package-lock.json`):** Updated `zod` (`4.6.5` → `4.6.7`, resolving `GHSA-mrhx-c7xc-m3w5`), `dompurify` (`3.4.17` → `3.5.2`, resolving `GHSA-qm7q-q8h9-jg8q` and `GHSA-hrxw-jjj6-2g2j`), and `semver` (`7.8.5` → `7.8.6`, resolving `GHSA-rfgr-cjwv-66j6`), reducing production advisories from **9** to **6** without breaking `next@15.5.28` or `@opennextjs/cloudflare@1.20.13`.
+2. **Adversarial SSRF Hardening (`features/reports/extract-pdf.ts`):** Added rejection of non-443 ports, URL credentials (`username`/`password`), 15-second `AbortSignal.timeout`, and 25 MB response-size enforcement before buffering.
+3. **Atomic Paystack Webhook Concurrency (`features/donations/service.ts`, `app/api/donations/webhook/route.ts`):** Added `claimDonationSuccess()` using an atomic conditional update (`WHERE reference = $1 AND status <> 'success'`) and restricted webhook processing to `method === "paystack"` so concurrent duplicate `charge.success` deliveries cannot emit duplicate thank-you emails or duplicate audit logs.
 
-### 2. Independent Verification Matrix
+### 2. Pre-Merge Verification Matrix
 
-| Check | Status | Evidence / Details |
-|---|---|---|
-| Git state & diff vs `main` | **Passed** | Clean tracked tree; 23 files changed (`+1186/-153` in `9db8f0f`); merge base `ef64cb9`; no unrelated files or secrets |
-| Secret scan (`git grep`) | **Passed** | Zero real credentials in tracked files (only `docker-compose.yml` local dev URL) |
-| ESLint (`npm.cmd run lint`) | **Passed** | `LINT_EXIT=0` after final verification edits |
-| TypeScript (`npm.cmd run type-check`) | **Passed** | `TSC_EXIT=0` after final verification edits |
-| Adversarial security & Gallery tests (`tests/unit/security-and-gallery.spec.ts`) | **Passed** | 13/13 tests passed (magic bytes, oversized uploads, traversal/null bytes, IPv4/IPv6/metadata SSRF, CSV formula injection, settings URLs, webhook 401 & idempotency, RBAC & admin 401s, Gallery category filter, keyboard lightbox, focus restore, scroll lock, mobile overflow) |
-| Baseline Playwright suite (`npm.cmd run test`) | **Passed (66/66 observed)** | Observed 66/66 passing on baseline (`ok 1`–`ok 66`); `next dev` Windows child teardown required manual cancellation |
-| Cypress E2E (`npm.cmd run test:e2e`) | **Not tested** | Not executed in this session |
-| Dependency audit (`npm.cmd audit --omit=dev`) | **Executed (9 advisories)** | 2 moderate, 7 high (`zod`, `dompurify`, `postcss`, `source-map-js`, `semver`, `next` pinned to `15.5.x` for OpenNext, `nodemailer@11` breaking via `next-auth`). Earlier `npm audit fix` hung in sandbox without network/lockfile completion |
-| Next.js production build (`npm.cmd run build`) | **Passed** | Exit code 0; 94/94 static/SSG/dynamic pages generated |
-| Cloudflare OpenNext build (`npm.cmd run cf:build`) | **Passed** | `@opennextjs/cloudflare` `1.20.13` built `.open-next/worker.js` cleanly (exit code 0) |
-| Live Cloudflare preview deployment | **Not tested / Blocked** | No live Cloudflare deploy credentials executed in this verification; requires CI/owner deploy |
+| Check | Status | Command & Exit Code | Details |
+|---|---|---|---|
+| GitHub & repo integrity | **PASSED** | `git fetch origin`, `gh pr list` (exit `0`) | Clean tracked tree; merge base `ef64cb9`; no PR opened yet (`[]`); untracked reference assets preserved |
+| Secret scan | **PASSED** | `git grep -n -E ...` (exit `0`) | Zero real secrets in tracked files (only `docker-compose.yml` local dev URL) |
+| Dependency audit (`--omit=dev`) | **ACCEPTED RISK — requires explicit owner approval** | `npm.cmd audit --omit=dev` (exit `1`) | **6 remaining advisories (1 moderate, 5 high)**: `next@15.5.28` (`GHSA-7qx7-33qx-rqx2`, `GHSA-f3mh-rxg3-f5g2`, `GHSA-pc58-hwjq-p385`) + bundled `postcss@8.4.31` (`GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`) + `source-map-js@1.2.1` (`GHSA-68fv-2mgg-jv7q`) — pinned for OpenNext `1.20.13` (`next@16` incompatible); `nodemailer@8.0.11` (`GHSA-p6gq-j5cr-w38f`, `GHSA-8m3c-c648-2xjj`, `GHSA-wmmp-3585-3rmp`, `GHSA-2x7j-588g-ccc2`, `GHSA-cc9r-2j5m-2m83`, `GHSA-6vj9-mwq6-2f5v`, `GHSA-8vvx-rff5-p5rq`, `GHSA-v53p-9fqp-m79j`, `GHSA-39m8-27wv-hr27`, `GHSA-8c8m-p3m8-cjg8`, `GHSA-m943-m63m-w62w`, `GHSA-85x2-q946-cp5h`, `GHSA-4ffr-jq9g-5ffx`, `GHSA-g73g-hqqh-jr95`, `GHSA-4g23-2xm8-66gc`) — `nodemailer@11` is a major breaking change via `next-auth@5.0.0-beta.32`, and GGI does not pass `raw` options, call `resolveContent()`, or use DKIM signing. |
+| ESLint | **PASSED** | `npm.cmd run lint` (`LINT_EXIT=0`) | Zero errors/warnings |
+| TypeScript | **PASSED** | `npm.cmd run type-check` (`TSC_EXIT=0`) | Zero errors |
+| Full Playwright suite | **PASSED** | `npx.cmd playwright test` (`PW_EXIT=0`) | **79/79** tests passed in 23.3s against `next start` (`127.0.0.1:3000`), including 14 adversarial security & Gallery tests |
+| Cypress E2E suite | **BLOCKED** | `npm.cmd run test:e2e` (`CY_EXIT=1`) | Cypress `16.1.0` binary is not installed in `C:\Users\eddie\AppData\Local\Cypress\Cache\16.1.0\Cypress` |
+| Next.js production build | **PASSED** | `npm.cmd run build` (exit `0`) | 94/94 static/SSG/dynamic routes compiled |
+| Cloudflare OpenNext build | **PASSED** | `npm.cmd run cf:build` (exit `0`) | `@opennextjs/cloudflare@1.20.13` built `.open-next/worker.js` cleanly |
+| Cloudflare live preview / deploy | **BLOCKED** | — | Requires owner/CI Cloudflare credentials; CI workflow `.github/workflows/ci.yml` triggers only on `push`/`pull_request` to `main` |
 
-### 3. Merge Recommendation
-**Safe to submit for PR review and merge to `main`**, subject to running Cypress E2E and verifying the Cloudflare preview deployment + production secrets (`PAYSTACK_*`, `CLOUDINARY_*`, `SMTP_*`, `DATABASE_URL`) in CI/staging.
+### 3. Remaining Security Limitations & Cloudflare Runtime Notes
+- **SSRF DNS Rebinding:** `fetch()` in Node.js and Cloudflare Workers does not expose the resolved socket IP before connecting; URL-string inspection cannot block a public hostname that resolves to a private IP via DNS rebinding. Mitigation: restrict `extractReportFromPdfSource` remote hosts to an explicit allowlist (`res.cloudinary.com`, `girlsglobalinitiative.org`) or enforce network-egress rules in production.
+- **Cloudflare Runtime Configuration:** `wrangler.jsonc` sets `compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"]`, binds `ASSETS`, `WORKER_SELF_REFERENCE` (`girls-global-initiative`), and `IMAGES`, and documents required secrets (`AUTH_SECRET`, `DATABASE_URL`, `SMTP_PASS`, `PAYSTACK_SECRET_KEY`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) outside source control. Public/preview `AUTH_URL` and `NEXT_PUBLIC_SITE_URL` are separated from local `.env.local` values (`http://localhost:3000`).
+
+### 4. Verdict
+**READY FOR PR REVIEW** — All code, security hardening, Gallery redesign, lint, type-check, 79/79 Playwright tests, Next.js build, and Cloudflare OpenNext build pass. Open the PR on GitHub, run `cypress install` + `npm run test:e2e` and the CI Worker smoke check, and obtain explicit owner approval for the 6 remaining upstream dependency advisories (`next@15.5.28`, `nodemailer@8.0.11`) before merging or deploying.

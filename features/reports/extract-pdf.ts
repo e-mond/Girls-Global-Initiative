@@ -89,11 +89,19 @@ export function validateRemotePdfUrl(source: string): URL {
   } catch {
     throw new Error("Provide a valid PDF path or HTTPS URL.");
   }
+  if (parsed.username || parsed.password) {
+    throw new Error("Remote PDF URLs must not include credentials.");
+  }
+  if (parsed.port && parsed.port !== "443") {
+    throw new Error("Remote PDF URLs must use standard HTTPS port 443.");
+  }
   if (parsed.protocol !== "https:" || isDisallowedRemoteHost(parsed.hostname)) {
     throw new Error("Remote PDF sources must use a public HTTPS URL.");
   }
   return parsed;
 }
+
+const MAX_REMOTE_PDF_BYTES = 25 * 1024 * 1024;
 
 async function readPdfBuffer(source: string): Promise<Buffer> {
   const local = resolveLocalPdfPath(source);
@@ -107,9 +115,16 @@ async function readPdfBuffer(source: string): Promise<Buffer> {
 
   const parsed = validateRemotePdfUrl(source);
 
-  const response = await fetch(parsed.toString(), { redirect: "error" });
+  const response = await fetch(parsed.toString(), {
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!response.ok) {
     throw new Error("Could not download the source PDF.");
+  }
+  const contentLength = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REMOTE_PDF_BYTES) {
+    throw new Error("PDFs larger than 25MB cannot be processed in one pass.");
   }
   const contentType = response.headers.get("content-type") ?? "";
   if (
@@ -119,6 +134,9 @@ async function readPdfBuffer(source: string): Promise<Buffer> {
     throw new Error("The source URL did not return a PDF file.");
   }
   const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.byteLength > MAX_REMOTE_PDF_BYTES) {
+    throw new Error("PDFs larger than 25MB cannot be processed in one pass.");
+  }
   if (buffer.byteLength < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
     throw new Error("The source file is not a valid PDF document.");
   }

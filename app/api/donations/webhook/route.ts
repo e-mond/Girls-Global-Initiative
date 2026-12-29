@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/features/audit/write-audit";
 import {
+  claimDonationSuccess,
   findDonationByReference,
   markDonationOutcome,
-  markDonationSuccess,
   scheduleDonationThankYou,
   verifyPaystackSignature,
 } from "@/features/donations/service";
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   }
 
   const existing = await findDonationByReference(reference);
-  if (!existing) {
+  if (!existing || existing.method !== "paystack") {
     return NextResponse.json({ received: true });
   }
 
@@ -83,12 +83,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, mismatch: true });
     }
 
-    const updated = await markDonationSuccess({
+    const { record: updated, transitioned } = await claimDonationSuccess({
       reference,
       paystackEventId: event.data?.id != null ? String(event.data.id) : null,
       channel: event.data?.channel ?? null,
       paidAt: event.data?.paid_at ? new Date(event.data.paid_at) : new Date(),
     });
+
+    if (!transitioned) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
 
     if (updated) {
       scheduleDonationThankYou(updated);
