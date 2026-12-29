@@ -75,6 +75,9 @@ export function detectImageMimeType(bytes: Buffer): string | null {
 }
 
 export function resolveSafeMediaPath(storageKey: string): string | null {
+  if (!storageKey || storageKey.includes("\0")) {
+    return null;
+  }
   const root = path.resolve(localStorageRoot());
   const resolved = path.resolve(root, storageKey);
   if (!resolved.startsWith(root + path.sep)) {

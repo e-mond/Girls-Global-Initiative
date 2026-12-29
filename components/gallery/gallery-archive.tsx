@@ -27,8 +27,10 @@ export function GalleryArchive({
 }: GalleryArchiveProps) {
   const [activeCategory, setActiveCategory] = useState<string>("All");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const categories = useMemo(() => {
     const seen = new Set<string>();
@@ -93,6 +95,22 @@ export function GalleryArchive({
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         showNext();
+      } else if (event.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -206,14 +224,23 @@ export function GalleryArchive({
                   aria-label={`View larger photograph: ${item.title}`}
                   className="relative block w-full cursor-zoom-in overflow-hidden bg-brand-navy/5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-sky"
                 >
-                  <Image
-                    src={item.imageSrc}
-                    alt={item.caption || item.title}
-                    width={1200}
-                    height={900}
-                    className="block h-auto w-full transition duration-500 group-hover:scale-[1.02]"
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  />
+                  {brokenIds[item.id] ? (
+                    <div className="flex aspect-[4/3] w-full items-center justify-center bg-bg-base p-6 text-center text-xs text-text-muted">
+                      Photograph unavailable
+                    </div>
+                  ) : (
+                    <Image
+                      src={item.imageSrc}
+                      alt={item.caption || item.title}
+                      width={1200}
+                      height={900}
+                      className="block h-auto w-full transition duration-500 group-hover:scale-[1.02]"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      onError={() =>
+                        setBrokenIds((prev) => ({ ...prev, [item.id]: true }))
+                      }
+                    />
+                  )}
                   <span
                     aria-hidden
                     className="pointer-events-none absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-navy/80 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -258,7 +285,10 @@ export function GalleryArchive({
             if (event.target === event.currentTarget) closeLightbox();
           }}
         >
-          <div className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[1.5rem] bg-bg-surface shadow-xl">
+          <div
+            ref={dialogRef}
+            className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[1.5rem] bg-bg-surface shadow-xl"
+          >
             <div className="flex items-center justify-between gap-3 border-b border-border-default px-4 py-3 sm:px-6">
               <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                 Photograph {lightboxIndex + 1} of {filteredItems.length}

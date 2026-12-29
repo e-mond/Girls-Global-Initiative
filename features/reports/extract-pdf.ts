@@ -30,25 +30,48 @@ function resolveLocalPdfPath(source: string): string | null {
   return null;
 }
 
-function isDisallowedRemoteHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+export function isDisallowedRemoteHost(hostname: string): boolean {
+  const bare = hostname.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
   if (
-    lower === "localhost" ||
-    lower === "0.0.0.0" ||
-    lower === "::1" ||
-    lower.endsWith(".local") ||
-    lower.endsWith(".internal")
+    !bare ||
+    bare === "localhost" ||
+    bare === "0.0.0.0" ||
+    bare === "::" ||
+    bare === "::1" ||
+    bare.endsWith(".local") ||
+    bare.endsWith(".internal")
   ) {
     return true;
   }
-  // Block IPv4 loopback, private, and link-local ranges (including 169.254.169.254 metadata).
-  const ipv4 = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+
+  // Block IPv6 private, link-local, unique-local, and IPv4-mapped ranges.
+  if (bare.includes(":")) {
+    if (
+      bare.startsWith("fe80:") ||
+      bare.startsWith("fe9") ||
+      bare.startsWith("fea") ||
+      bare.startsWith("feb") ||
+      bare.startsWith("fc") ||
+      bare.startsWith("fd") ||
+      bare.startsWith("::ffff:") ||
+      bare === "::1" ||
+      bare === "::"
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  // Block IPv4 loopback, private, CGNAT, link-local (169.254.169.254), and reserved ranges.
+  const ipv4 = bare.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
     const [, a, b] = ipv4.map(Number);
     if (
       a === 10 ||
       a === 127 ||
       a === 0 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168)
@@ -57,6 +80,19 @@ function isDisallowedRemoteHost(hostname: string): boolean {
     }
   }
   return false;
+}
+
+export function validateRemotePdfUrl(source: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(source);
+  } catch {
+    throw new Error("Provide a valid PDF path or HTTPS URL.");
+  }
+  if (parsed.protocol !== "https:" || isDisallowedRemoteHost(parsed.hostname)) {
+    throw new Error("Remote PDF sources must use a public HTTPS URL.");
+  }
+  return parsed;
 }
 
 async function readPdfBuffer(source: string): Promise<Buffer> {
@@ -69,15 +105,7 @@ async function readPdfBuffer(source: string): Promise<Buffer> {
     }
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(source);
-  } catch {
-    throw new Error("Provide a valid PDF path or HTTPS URL.");
-  }
-  if (parsed.protocol !== "https:" || isDisallowedRemoteHost(parsed.hostname)) {
-    throw new Error("Remote PDF sources must use a public HTTPS URL.");
-  }
+  const parsed = validateRemotePdfUrl(source);
 
   const response = await fetch(parsed.toString(), { redirect: "error" });
   if (!response.ok) {

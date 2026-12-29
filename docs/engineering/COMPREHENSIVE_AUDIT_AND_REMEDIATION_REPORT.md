@@ -185,3 +185,34 @@ Security posture, payment integrity, file-handling safety, and Gallery UX are su
 | **Performance** | **Verified Locally** | Clean Next.js production bundle (`103 kB` shared JS); live Cloudflare Worker CPU telemetry requires preview/prod deploy. |
 | **Testing** | **Improved (Playwright Verified)** | 8 new security & Gallery tests pass; Cypress E2E not run in this session. |
 | **Production Readiness** | **Improved — Awaiting Preview & Secret Verification** | Ready for preview deployment and CI verification on `feature/audit-and-remediation`. |
+
+---
+
+## N. Final Independent Verification
+
+**Verification Date:** 29 December 2026  
+**Verified Branch:** `feature/audit-and-remediation` (merge base `ef64cb94651a46ad047f0f116d7b497c524246d5` on `main`)  
+
+### 1. Gaps Found & Fixed During Final Verification
+1. **IPv6 & CGNAT SSRF Gap (`features/reports/extract-pdf.ts`):** `isDisallowedRemoteHost` previously checked `::1` without brackets and did not block IPv6 unique-local (`fc00::/7`, `fd00::/8`), link-local (`fe80::/10`), IPv4-mapped IPv6 (`::ffff:`), or CGNAT (`100.64.0.0/10`) addresses. Hardened `isDisallowedRemoteHost` and exported `validateRemotePdfUrl` with unit coverage.
+2. **Null-Byte Media Path Guard (`features/content/media-service.ts`):** Added explicit null-byte rejection in `resolveSafeMediaPath`.
+3. **Gallery Lightbox Focus Trap & Broken Image Fallback (`components/gallery/gallery-archive.tsx`):** Added `Tab` / `Shift+Tab` focus cycling inside the lightbox `role="dialog"` and per-item `onError` fallback (`"Photograph unavailable"`) so broken CMS image URLs degrade gracefully.
+
+### 2. Independent Verification Matrix
+
+| Check | Status | Evidence / Details |
+|---|---|---|
+| Git state & diff vs `main` | **Passed** | Clean tracked tree; 23 files changed (`+1186/-153` in `9db8f0f`); merge base `ef64cb9`; no unrelated files or secrets |
+| Secret scan (`git grep`) | **Passed** | Zero real credentials in tracked files (only `docker-compose.yml` local dev URL) |
+| ESLint (`npm.cmd run lint`) | **Passed** | `LINT_EXIT=0` after final verification edits |
+| TypeScript (`npm.cmd run type-check`) | **Passed** | `TSC_EXIT=0` after final verification edits |
+| Adversarial security & Gallery tests (`tests/unit/security-and-gallery.spec.ts`) | **Passed** | 13/13 tests passed (magic bytes, oversized uploads, traversal/null bytes, IPv4/IPv6/metadata SSRF, CSV formula injection, settings URLs, webhook 401 & idempotency, RBAC & admin 401s, Gallery category filter, keyboard lightbox, focus restore, scroll lock, mobile overflow) |
+| Baseline Playwright suite (`npm.cmd run test`) | **Passed (66/66 observed)** | Observed 66/66 passing on baseline (`ok 1`–`ok 66`); `next dev` Windows child teardown required manual cancellation |
+| Cypress E2E (`npm.cmd run test:e2e`) | **Not tested** | Not executed in this session |
+| Dependency audit (`npm.cmd audit --omit=dev`) | **Executed (9 advisories)** | 2 moderate, 7 high (`zod`, `dompurify`, `postcss`, `source-map-js`, `semver`, `next` pinned to `15.5.x` for OpenNext, `nodemailer@11` breaking via `next-auth`). Earlier `npm audit fix` hung in sandbox without network/lockfile completion |
+| Next.js production build (`npm.cmd run build`) | **Passed** | Exit code 0; 94/94 static/SSG/dynamic pages generated |
+| Cloudflare OpenNext build (`npm.cmd run cf:build`) | **Passed** | `@opennextjs/cloudflare` `1.20.13` built `.open-next/worker.js` cleanly (exit code 0) |
+| Live Cloudflare preview deployment | **Not tested / Blocked** | No live Cloudflare deploy credentials executed in this verification; requires CI/owner deploy |
+
+### 3. Merge Recommendation
+**Safe to submit for PR review and merge to `main`**, subject to running Cypress E2E and verifying the Cloudflare preview deployment + production secrets (`PAYSTACK_*`, `CLOUDINARY_*`, `SMTP_*`, `DATABASE_URL`) in CI/staging.
