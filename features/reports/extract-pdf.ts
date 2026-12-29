@@ -82,6 +82,29 @@ export function isDisallowedRemoteHost(hostname: string): boolean {
   return false;
 }
 
+/**
+ * Exact-match trusted hostnames for remote report PDF extraction.
+ * Additional trusted hosts can be configured via REPORTS_ALLOWED_PDF_HOSTS
+ * (comma-separated exact hostnames, no wildcards).
+ */
+const DEFAULT_TRUSTED_PDF_HOSTS = new Set([
+  "res.cloudinary.com",
+  "girlsglobalinitiative.org",
+  "www.girlsglobalinitiative.org",
+]);
+
+export function allowedRemotePdfHosts(): Set<string> {
+  const hosts = new Set(DEFAULT_TRUSTED_PDF_HOSTS);
+  const extra = process.env.REPORTS_ALLOWED_PDF_HOSTS ?? "";
+  for (const entry of extra.split(",")) {
+    const clean = entry.trim().toLowerCase();
+    if (clean && !clean.includes("*") && !clean.includes("/")) {
+      hosts.add(clean);
+    }
+  }
+  return hosts;
+}
+
 export function validateRemotePdfUrl(source: string): URL {
   let parsed: URL;
   try {
@@ -95,8 +118,14 @@ export function validateRemotePdfUrl(source: string): URL {
   if (parsed.port && parsed.port !== "443") {
     throw new Error("Remote PDF URLs must use standard HTTPS port 443.");
   }
-  if (parsed.protocol !== "https:" || isDisallowedRemoteHost(parsed.hostname)) {
+  const hostname = parsed.hostname.toLowerCase();
+  if (parsed.protocol !== "https:" || isDisallowedRemoteHost(hostname)) {
     throw new Error("Remote PDF sources must use a public HTTPS URL.");
+  }
+  if (!allowedRemotePdfHosts().has(hostname)) {
+    throw new Error(
+      "Remote PDF URL host is not in the trusted PDF source allowlist.",
+    );
   }
   return parsed;
 }

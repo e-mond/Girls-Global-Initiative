@@ -53,7 +53,7 @@ test.describe("media upload security", () => {
 });
 
 test.describe("SSRF protection on remote PDF extraction", () => {
-  test("blocks private IPv4, loopback, metadata, and IPv6 private/link-local targets", () => {
+  test("blocks private IPv4, loopback, metadata, IPv6 private/link-local, unapproved hosts, and lookalike domains", () => {
     for (const bad of [
       "http://res.cloudinary.com/demo/report.pdf",
       "https://localhost/report.pdf",
@@ -70,6 +70,10 @@ test.describe("SSRF protection on remote PDF extraction", () => {
       "https://metadata.internal/report.pdf",
       "https://res.cloudinary.com:8443/report.pdf",
       "https://user:pass@res.cloudinary.com/report.pdf",
+      "https://example.com/report.pdf",
+      "https://res.cloudinary.com.attacker.test/report.pdf",
+      "https://evil-girlsglobalinitiative.org/report.pdf",
+      "https://girlsglobalinitiative.org.evil.com/report.pdf",
     ]) {
       expect(() => validateRemotePdfUrl(bad)).toThrow();
     }
@@ -78,6 +82,14 @@ test.describe("SSRF protection on remote PDF extraction", () => {
       validateRemotePdfUrl("https://res.cloudinary.com/ggi/raw/upload/report.pdf")
         .hostname,
     ).toBe("res.cloudinary.com");
+    expect(
+      validateRemotePdfUrl("https://girlsglobalinitiative.org/reports/annual.pdf")
+        .hostname,
+    ).toBe("girlsglobalinitiative.org");
+    expect(
+      validateRemotePdfUrl("https://www.girlsglobalinitiative.org/reports/annual.pdf")
+        .hostname,
+    ).toBe("www.girlsglobalinitiative.org");
   });
 });
 
