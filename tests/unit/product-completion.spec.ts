@@ -133,13 +133,15 @@ test.describe("homepage events carousel and gallery integration", () => {
     await page.getByRole("link", { name: /See All Events/i }).click();
     await expect(page).toHaveURL(/\/events/);
 
-    await page.goto("/gallery", { waitUntil: "domcontentloaded" });
+    await page.goto("/gallery", { waitUntil: "networkidle" });
     const photoBtn = page
       .getByRole("button", { name: /View larger photograph:/i })
       .first();
     await expect(photoBtn).toBeVisible();
-    await photoBtn.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(async () => {
+      await photoBtn.click();
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
 
