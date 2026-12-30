@@ -7,13 +7,16 @@
 
 ## Current Phase
 
-* **Full Product Completion, Dashboard Modernisation, Responsive Experience, Notifications, Events/Gallery & End-to-End Testing**
-* **Status:** Complete on `feature/ggi-product-completion` — ready for PR review
-* **Previous phase:** Comprehensive Engineering Audit, Security Hardening & Gallery Redesign (merged to `main` @ `01d8fbe`)
-* **Current branch:** `feature/ggi-product-completion`
+* **Final Project Completion, Production Readiness & Outstanding Work Closure**
+* **Status:** Verified on `feature/final-production-readiness` — ready for PR review & merge
+* **Previous phase:** Full Product Completion & Notifications (merged to `main` @ `4c40a35` via PR #62)
+* **Current branch:** `feature/final-production-readiness`
 * **Repository:** `e-mond/Girls-Global-Initiative`
-* **Current objective:** Owner review of PR for `feature/ggi-product-completion` and engineering reports in `docs/engineering/`.
-* **Explicitly deferred:** Production dependency major upgrades (`next@16`, `nodemailer@11`), live Cloudflare deployment & `0015_admin_notifications.sql` production DB migration.
+* **Current objective:** Merge `feature/final-production-readiness` after CI passes; await GGI approval for production migration `0015_admin_notifications.sql` and major dependency upgrade tracks.
+* **Status breakdown:**
+  * `Implemented` & `Verified`: `next@15.5.31` / `eslint-config-next@15.5.31` + `source-map-js` security patch (resolving 4 advisories), gallery CI hydration stabilization (`93/93` Playwright, `1/1` Cypress, `0` flaky), `wrangler.jsonc` / env inventory reconciliation, and full production release checklist.
+  * `Awaiting GGI approval`: Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres; scheduling isolated major upgrades (`next@16`, `nodemailer@11`).
+  * `Awaiting configuration`: Owner verification of Cloudflare Worker production secrets (`DATABASE_URL`, `AUTH_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMTP_PASS`).
 
 ---
 
