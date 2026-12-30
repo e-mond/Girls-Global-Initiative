@@ -67,6 +67,7 @@ export default function AdminNotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [updatingRead, setUpdatingRead] = useState(false);
+  const [degraded, setDegraded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -79,7 +80,11 @@ export default function AdminNotificationsPage() {
         fetch("/api/admin/notifications/preferences"),
       ]);
       const notifJson = await readJsonResponse<{
-        data?: { items?: NotificationItem[]; unreadCount?: number };
+        data?: {
+          items?: NotificationItem[];
+          unreadCount?: number;
+          persistence?: string;
+        };
         error?: { message?: string };
       }>(notifRes, "Could not load notifications.");
       if (!notifRes.ok) {
@@ -90,14 +95,22 @@ export default function AdminNotificationsPage() {
       setItems(notifJson.data?.items ?? []);
       setUnreadCount(notifJson.data?.unreadCount ?? 0);
 
-      if (prefRes.ok) {
-        const prefJson = (await prefRes.json()) as {
-          data?: { preferences?: Preferences };
-        };
-        if (prefJson.data?.preferences) {
-          setPrefs(prefJson.data.preferences);
-        }
+      const prefJson = await readJsonResponse<{
+        data?: { preferences?: Preferences; persistence?: string };
+        error?: { message?: string };
+      }>(prefRes, "Could not load notification preferences.");
+      if (!prefRes.ok) {
+        throw new Error(
+          prefJson?.error?.message ?? "Could not load notification preferences.",
+        );
       }
+      if (prefJson.data?.preferences) {
+        setPrefs(prefJson.data.preferences);
+      }
+      setDegraded(
+        notifJson.data?.persistence === "degraded" ||
+          prefJson.data?.persistence === "degraded",
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load notifications.",
@@ -204,6 +217,16 @@ export default function AdminNotificationsPage() {
         }
       />
 
+      {degraded ? (
+        <p
+          className="rounded-xl border border-brand-magenta/30 bg-brand-magenta/10 px-4 py-2.5 text-sm text-brand-magenta"
+          role="status"
+        >
+          Notification persistence is currently degraded. Changes may not be
+          saved to the database until connectivity or pending migrations are
+          restored.
+        </p>
+      ) : null}
       {error ? (
         <p className="text-sm text-brand-magenta" role="alert">
           {error}

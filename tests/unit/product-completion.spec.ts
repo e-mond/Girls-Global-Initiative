@@ -22,6 +22,17 @@ test.describe("admin notifications service and API security", () => {
 
     const prefRes = await request.get("/api/admin/notifications/preferences");
     expect(prefRes.status()).toBe(401);
+
+    const putPrefRes = await request.put("/api/admin/notifications/preferences", {
+      data: {
+        submissions: false,
+        donations: true,
+        newsletter: true,
+        content: true,
+        account: true,
+      },
+    });
+    expect(putPrefRes.status()).toBe(401);
   });
 
   test("notification service persists read state and respects preferences", async () => {
@@ -58,6 +69,16 @@ test.describe("admin notifications service and API security", () => {
       ids: [firstId],
     });
     expect(afterOne.unreadCount).toBe(initial.unreadCount - 1);
+    expect(["database", "memory"]).toContain(afterOne.persistence);
+
+    // User isolation: another staff user still sees firstId as unread.
+    const otherUser = await listStaffNotifications({
+      userId: `${userId}-other`,
+      role: "administrator",
+      limit: 30,
+    });
+    const otherMatch = otherUser.items.find((item) => item.id === firstId);
+    expect(otherMatch?.isRead).toBe(false);
 
     // Preferences: disable submissions and verify submission notices are excluded.
     await updateNotificationPreferences(userId, {
@@ -68,7 +89,8 @@ test.describe("admin notifications service and API security", () => {
       account: true,
     });
     const savedPrefs = await getNotificationPreferences(userId);
-    expect(savedPrefs.submissions).toBe(false);
+    expect(savedPrefs.preferences.submissions).toBe(false);
+    expect(["database", "memory"]).toContain(savedPrefs.persistence);
 
     const filtered = await listStaffNotifications({
       userId,
@@ -149,9 +171,15 @@ test.describe("responsive viewport checks (320px, 390px, 768px, 1440px)", () => 
   ];
   const viewports = [
     { name: "small-phone", width: 320, height: 640 },
-    { name: "phone", width: 390, height: 844 },
+    { name: "phone-360", width: 360, height: 740 },
+    { name: "phone-375", width: 375, height: 812 },
+    { name: "phone-390", width: 390, height: 844 },
+    { name: "phone-430", width: 430, height: 932 },
     { name: "tablet", width: 768, height: 1024 },
+    { name: "laptop", width: 1024, height: 768 },
+    { name: "desktop-1280", width: 1280, height: 800 },
     { name: "desktop", width: 1440, height: 900 },
+    { name: "wide-desktop", width: 1920, height: 1080 },
   ];
 
   for (const vp of viewports) {

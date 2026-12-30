@@ -19,6 +19,8 @@ export type NotificationCategory =
   | "content"
   | "account";
 
+export type PersistenceMode = "database" | "memory" | "degraded";
+
 export type StaffNotificationItem = {
   id: string;
   title: string;
@@ -84,12 +86,14 @@ function relativeLabel(iso: string): string {
 
 export async function getNotificationPreferences(
   userId: string,
-): Promise<NotificationPreferences> {
+): Promise<{ preferences: NotificationPreferences; persistence: PersistenceMode }> {
   const db = getDb();
   if (!db) {
-    return (
-      memoryStore().prefs.get(userId) ?? { ...DEFAULT_NOTIFICATION_PREFERENCES }
-    );
+    return {
+      preferences:
+        memoryStore().prefs.get(userId) ?? { ...DEFAULT_NOTIFICATION_PREFERENCES },
+      persistence: "memory",
+    };
   }
   try {
     const [row] = await db
@@ -97,27 +101,38 @@ export async function getNotificationPreferences(
       .from(adminNotificationPreferences)
       .where(eq(adminNotificationPreferences.userId, userId))
       .limit(1);
-    if (!row) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    if (!row) {
+      return {
+        preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES },
+        persistence: "database",
+      };
+    }
     return {
-      submissions: row.submissions,
-      donations: row.donations,
-      newsletter: row.newsletter,
-      content: row.content,
-      account: row.account,
+      preferences: {
+        submissions: row.submissions,
+        donations: row.donations,
+        newsletter: row.newsletter,
+        content: row.content,
+        account: row.account,
+      },
+      persistence: "database",
     };
   } catch {
-    return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    return {
+      preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES },
+      persistence: "degraded",
+    };
   }
 }
 
 export async function updateNotificationPreferences(
   userId: string,
   prefs: NotificationPreferences,
-): Promise<NotificationPreferences> {
+): Promise<{ preferences: NotificationPreferences; persistence: PersistenceMode }> {
   const db = getDb();
   if (!db) {
     memoryStore().prefs.set(userId, { ...prefs });
-    return { ...prefs };
+    return { preferences: { ...prefs }, persistence: "memory" };
   }
   const now = new Date();
   await db
@@ -134,13 +149,18 @@ export async function updateNotificationPreferences(
         updatedAt: now,
       },
     });
-  return { ...prefs };
+  return { preferences: { ...prefs }, persistence: "database" };
 }
 
-async function getReadMap(userId: string): Promise<Map<string, string>> {
+async function getReadMap(
+  userId: string,
+): Promise<{ map: Map<string, string>; persistence: PersistenceMode }> {
   const db = getDb();
   if (!db) {
-    return memoryStore().reads.get(userId) ?? new Map();
+    return {
+      map: memoryStore().reads.get(userId) ?? new Map(),
+      persistence: "memory",
+    };
   }
   try {
     const rows = await db
@@ -154,9 +174,9 @@ async function getReadMap(userId: string): Promise<Map<string, string>> {
     for (const row of rows) {
       map.set(row.notificationKey, row.readAt.toISOString());
     }
-    return map;
+    return { map, persistence: "database" };
   } catch {
-    return new Map();
+    return { map: new Map(), persistence: "degraded" };
   }
 }
 
@@ -206,10 +226,23 @@ export async function listStaffNotifications(input: {
   role: StaffRole;
   limit?: number;
   unreadOnly?: boolean;
-}): Promise<{ items: StaffNotificationItem[]; unreadCount: number }> {
+}): Promise<{
+  items: StaffNotificationItem[];
+  unreadCount: number;
+  persistence: PersistenceMode;
+}> {
   const limit = Math.min(Math.max(input.limit ?? 30, 1), 60);
-  const prefs = await getNotificationPreferences(input.userId);
-  const readMap = await getReadMap(input.userId);
+  const [{ preferences: prefs, persistence: prefMode }, { map: readMap, persistence: readMode }] =
+    await Promise.all([
+      getNotificationPreferences(input.userId),
+      getReadMap(input.userId),
+    ]);
+  const persistence: PersistenceMode =
+    prefMode === "degraded" || readMode === "degraded"
+      ? "degraded"
+      : prefMode === "memory" || readMode === "memory"
+        ? "memory"
+        : "database";
   const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
 
   const [
@@ -364,6 +397,7 @@ export async function listStaffNotifications(input: {
   return {
     items: filtered.slice(0, limit),
     unreadCount,
+    persistence,
   };
 }
 
@@ -372,8 +406,10 @@ export async function markNotificationsRead(input: {
   role: StaffRole;
   ids?: string[];
   all?: boolean;
-}): Promise<{ unreadCount: number }> {
-  let targetIds = (input.ids ?? []).map((id) => id.trim()).filter(Boolean);
+}): Promise<{ unreadCount: number; persistence: PersistenceMode }> {
+  let targetIds = Array.from(
+    new Set((input.ids ?? []).map((id) => id.trim()).filter(Boolean)),
+  );
   if (input.all) {
     const current = await listStaffNotifications({
       userId: input.userId,
@@ -396,16 +432,16 @@ export async function markNotificationsRead(input: {
         if (!map.has(id)) map.set(id, now.toISOString());
       }
     } else {
-      for (const id of targetIds) {
-        await db
-          .insert(adminNotificationReads)
-          .values({
+      await db
+        .insert(adminNotificationReads)
+        .values(
+          targetIds.map((id) => ({
             userId: input.userId,
             notificationKey: id,
             readAt: now,
-          })
-          .onConflictDoNothing();
-      }
+          })),
+        )
+        .onConflictDoNothing();
     }
   }
 
@@ -414,5 +450,5 @@ export async function markNotificationsRead(input: {
     role: input.role,
     limit: 60,
   });
-  return { unreadCount: next.unreadCount };
+  return { unreadCount: next.unreadCount, persistence: next.persistence };
 }

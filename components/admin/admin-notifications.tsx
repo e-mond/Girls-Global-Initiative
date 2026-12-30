@@ -23,6 +23,7 @@ export function AdminNotifications() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [degraded, setDegraded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -36,7 +37,11 @@ export function AdminNotifications() {
     try {
       const response = await fetch("/api/admin/notifications?limit=15");
       const json = await readJsonResponse<{
-        data?: { items?: NotificationItem[]; unreadCount?: number };
+        data?: {
+          items?: NotificationItem[];
+          unreadCount?: number;
+          persistence?: string;
+        };
         error?: { message?: string };
       }>(response, "Could not load notifications.");
       if (!response.ok) {
@@ -46,6 +51,7 @@ export function AdminNotifications() {
       }
       setItems(json.data?.items ?? []);
       setUnreadCount(json.data?.unreadCount ?? 0);
+      setDegraded(json.data?.persistence === "degraded");
     } catch (err) {
       if (!silent) {
         setError(
@@ -91,25 +97,36 @@ export function AdminNotifications() {
 
   async function markRead(ids: string[]) {
     setUpdating(true);
+    setError(null);
     try {
       const response = await fetch("/api/admin/notifications/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids }),
       });
-      if (response.ok) {
-        const json = (await response.json()) as {
-          data?: { unreadCount?: number };
-        };
-        setItems((prev) =>
-          prev.map((item) =>
-            ids.includes(item.id) ? { ...item, isRead: true } : item,
-          ),
+      const json = await readJsonResponse<{
+        data?: { unreadCount?: number };
+        error?: { message?: string };
+      }>(response, "Could not update notification status.");
+      if (!response.ok) {
+        throw new Error(
+          json?.error?.message ?? "Could not update notification status.",
         );
-        if (typeof json.data?.unreadCount === "number") {
-          setUnreadCount(json.data.unreadCount);
-        }
       }
+      setItems((prev) =>
+        prev.map((item) =>
+          ids.includes(item.id) ? { ...item, isRead: true } : item,
+        ),
+      );
+      if (typeof json.data?.unreadCount === "number") {
+        setUnreadCount(json.data.unreadCount);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not update notification status.",
+      );
     } finally {
       setUpdating(false);
     }
@@ -117,16 +134,29 @@ export function AdminNotifications() {
 
   async function markAllRead() {
     setUpdating(true);
+    setError(null);
     try {
       const response = await fetch("/api/admin/notifications/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
-      if (response.ok) {
-        setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
-        setUnreadCount(0);
+      const json = await readJsonResponse<{
+        error?: { message?: string };
+      }>(response, "Could not update notification status.");
+      if (!response.ok) {
+        throw new Error(
+          json?.error?.message ?? "Could not update notification status.",
+        );
       }
+      setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
+      setUnreadCount(0);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not update notification status.",
+      );
     } finally {
       setUpdating(false);
     }
@@ -188,6 +218,14 @@ export function AdminNotifications() {
               </Button>
             ) : null}
           </div>
+          {degraded ? (
+            <p
+              className="mt-2 rounded-lg bg-brand-magenta/10 px-2.5 py-1.5 text-xs text-brand-magenta"
+              role="status"
+            >
+              Read state could not be synced with the database right now.
+            </p>
+          ) : null}
           {loading ? (
             <p className="px-2 py-4 text-sm text-text-muted">Loading…</p>
           ) : error ? (

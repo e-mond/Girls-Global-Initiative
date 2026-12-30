@@ -16,8 +16,8 @@ export async function GET() {
   }
 
   try {
-    const preferences = await getNotificationPreferences(access.user.id);
-    return NextResponse.json({ data: { preferences } });
+    const result = await getNotificationPreferences(access.user.id);
+    return NextResponse.json({ data: result });
   } catch {
     return NextResponse.json(
       { error: { message: "Could not load preferences." } },
@@ -54,11 +54,11 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const preferences = await updateNotificationPreferences(
+    const result = await updateNotificationPreferences(
       access.user.id,
       parsed.data,
     );
-    return NextResponse.json({ data: { preferences } });
+    return NextResponse.json({ data: result });
   } catch {
     return NextResponse.json(
       { error: { message: "Could not save preferences." } },
