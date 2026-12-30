@@ -122,6 +122,14 @@ export function AdminTopbar({
                   Settings
                 </Link>
               ) : null}
+              <Link
+                role="menuitem"
+                href="/admin/notifications"
+                className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-brand-navy hover:bg-bg-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
+                onClick={() => setAccountOpen(false)}
+              >
+                Notifications
+              </Link>
               <div role="none" className="mt-0.5 border-t border-border-default pt-0.5">
                 <AdminSignOutButton variant="menu" />
               </div>

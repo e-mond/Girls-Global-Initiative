@@ -31,6 +31,8 @@ export default function AdminSubscribersPage() {
   const [status, setStatus] = useState("");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,34 +64,44 @@ export default function AdminSubscribersPage() {
 
   async function onAdd(event: FormEvent) {
     event.preventDefault();
+    setAdding(true);
     setError(null);
-    const response = await fetch("/api/admin/subscribers", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, status: "subscribed" }),
-    });
-    const json = await response.json();
-    if (!response.ok) {
-      setError(json?.error?.message ?? "Could not add subscriber.");
-      return;
+    try {
+      const response = await fetch("/api/admin/subscribers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, status: "subscribed" }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setError(json?.error?.message ?? "Could not add subscriber.");
+        return;
+      }
+      setEmail("");
+      await load();
+    } finally {
+      setAdding(false);
     }
-    setEmail("");
-    await load();
   }
 
   async function setItemStatus(id: string, next: SubscriberStatus) {
+    setUpdatingId(id);
     setError(null);
-    const response = await fetch("/api/admin/subscribers", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status: next }),
-    });
-    const json = await response.json();
-    if (!response.ok) {
-      setError(json?.error?.message ?? "Could not update subscriber.");
-      return;
+    try {
+      const response = await fetch("/api/admin/subscribers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: next }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setError(json?.error?.message ?? "Could not update subscriber.");
+        return;
+      }
+      await load();
+    } finally {
+      setUpdatingId(null);
     }
-    await load();
   }
 
   async function exportCsv() {
@@ -169,7 +181,9 @@ export default function AdminSubscribersPage() {
           className="h-11 flex-1 rounded-xl border border-border-default px-3 text-sm outline-none focus:border-brand-sky"
           aria-label="Subscriber email"
         />
-        <Button type="submit">Add subscribed</Button>
+        <Button type="submit" disabled={adding}>
+          {adding ? "Adding…" : "Add subscribed"}
+        </Button>
       </form>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -244,7 +258,7 @@ export default function AdminSubscribersPage() {
                       type="button"
                       size="sm"
                       variant={item.status === value ? "secondary" : "outline"}
-                      disabled={item.status === value}
+                      disabled={item.status === value || updatingId === item.id}
                       onClick={() => void setItemStatus(item.id, value)}
                     >
                       {STATUS_LABELS[value]}

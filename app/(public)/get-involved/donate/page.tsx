@@ -104,7 +104,7 @@ export default function DonatePage() {
 
       <ContentSection tone="sky">
         <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
-          <aside className="rounded-[1.75rem] border border-border-default bg-bg-surface p-6">
+          <aside className="min-w-0 rounded-[1.75rem] border border-border-default bg-bg-surface p-6">
             <p className="text-xs font-bold uppercase tracking-wide text-brand-magenta">
               Why give
             </p>
@@ -128,7 +128,7 @@ export default function DonatePage() {
               .
             </p>
           </aside>
-          <div className="rounded-[1.75rem] border border-border-default bg-bg-surface p-6 sm:p-8">
+          <div className="min-w-0 rounded-[1.75rem] border border-border-default bg-bg-surface p-6 sm:p-8">
             <Suspense fallback={<PageSkeleton variant="public" />}>
               <DonationForm />
             </Suspense>

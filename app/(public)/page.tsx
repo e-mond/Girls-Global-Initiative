@@ -1,6 +1,7 @@
 import { HomeCommunities } from "@/components/home/home-communities";
 import { HomeEvents } from "@/components/home/home-events";
 import { HomeFounder } from "@/components/home/home-founder";
+import { HomeGallery } from "@/components/home/home-gallery";
 import { HomeGetInvolved } from "@/components/home/home-get-involved";
 import { HomeHero } from "@/components/home/home-hero";
 import { HomeNews } from "@/components/home/home-news";
@@ -39,6 +40,7 @@ export default async function HomePage() {
       <HomePillars />
       <HomeFounder />
       <HomeCommunities />
+      <HomeGallery />
       <HomeNews />
       <HomeEvents />
       <HomeTestimonials />

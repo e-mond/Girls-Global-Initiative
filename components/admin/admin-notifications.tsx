@@ -2,45 +2,27 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Bell } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Bell, Check, CheckCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { readJsonResponse } from "@/lib/safe-json";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-type AttentionItem = {
+type NotificationItem = {
   id: string;
   title: string;
   href: string;
   when: string;
+  isRead: boolean;
 };
 
-const DISMISSED_KEY = "ggi.admin.notifications.dismissed";
-
-function readDismissed(): Set<string> {
-  if (typeof window === "undefined") return new Set();
-  try {
-    const raw = window.localStorage.getItem(DISMISSED_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((id): id is string => typeof id === "string"));
-  } catch {
-    return new Set();
-  }
-}
-
-function writeDismissed(ids: Set<string>) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids]));
-}
-
-/** Topbar notifications panel fed by real attention items (no fake badges). */
+/** Topbar notifications panel backed by persistent staff read state and polling. */
 export function AdminNotifications() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<AttentionItem[]>([]);
-  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -48,17 +30,13 @@ export function AdminNotifications() {
 
   useFocusTrap(open, rootRef, buttonRef);
 
-  useEffect(() => {
-    setDismissed(readDismissed());
-  }, []);
-
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/admin/attention");
+      const response = await fetch("/api/admin/notifications?limit=15");
       const json = await readJsonResponse<{
-        data?: { items?: AttentionItem[] };
+        data?: { items?: NotificationItem[]; unreadCount?: number };
         error?: { message?: string };
       }>(response, "Could not load notifications.");
       if (!response.ok) {
@@ -66,25 +44,31 @@ export function AdminNotifications() {
           json?.error?.message ?? "Could not load notifications.",
         );
       }
-      const next = (json.data?.items ?? []) as AttentionItem[];
-      setItems(next);
+      setItems(json.data?.items ?? []);
+      setUnreadCount(json.data?.unreadCount ?? 0);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not load notifications.",
-      );
-      setItems([]);
+      if (!silent) {
+        setError(
+          err instanceof Error ? err.message : "Could not load notifications.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void load(true);
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   useEffect(() => {
-    if (!open) return;
-    void load();
+    if (open) void load();
   }, [open, load]);
 
   useEffect(() => {
@@ -105,30 +89,52 @@ export function AdminNotifications() {
     };
   }, [open]);
 
-  const visible = items.filter((item) => !dismissed.has(item.id));
-  const count = visible.length;
-
-  function dismissOne(id: string) {
-    setDismissed((current) => {
-      const next = new Set(current);
-      next.add(id);
-      writeDismissed(next);
-      return next;
-    });
+  async function markRead(ids: string[]) {
+    setUpdating(true);
+    try {
+      const response = await fetch("/api/admin/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (response.ok) {
+        const json = (await response.json()) as {
+          data?: { unreadCount?: number };
+        };
+        setItems((prev) =>
+          prev.map((item) =>
+            ids.includes(item.id) ? { ...item, isRead: true } : item,
+          ),
+        );
+        if (typeof json.data?.unreadCount === "number") {
+          setUnreadCount(json.data.unreadCount);
+        }
+      }
+    } finally {
+      setUpdating(false);
+    }
   }
 
-  function clearAll() {
-    setDismissed((current) => {
-      const next = new Set(current);
-      for (const item of items) next.add(item.id);
-      writeDismissed(next);
-      return next;
-    });
+  async function markAllRead() {
+    setUpdating(true);
+    try {
+      const response = await fetch("/api/admin/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (response.ok) {
+        setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
+        setUnreadCount(0);
+      }
+    } finally {
+      setUpdating(false);
+    }
   }
 
   const ariaLabel =
-    count > 0
-      ? `Notifications — ${count} needing attention`
+    unreadCount > 0
+      ? `Notifications — ${unreadCount} unread`
       : "Notifications";
 
   return (
@@ -147,11 +153,13 @@ export function AdminNotifications() {
         onClick={() => setOpen((value) => !value)}
       >
         <Bell className="h-4 w-4" aria-hidden />
-        {count > 0 ? (
+        {unreadCount > 0 ? (
           <span
             aria-hidden
-            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-magenta"
-          />
+            className="absolute -right-1 -top-1 inline-flex min-w-[1.125rem] items-center justify-center rounded-full bg-brand-magenta px-1 text-[10px] font-bold leading-4 text-white"
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
         ) : null}
       </button>
       {open ? (
@@ -160,21 +168,23 @@ export function AdminNotifications() {
           role="dialog"
           aria-modal="true"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-40 mt-2 w-[min(100vw-2rem,22rem)] rounded-2xl border border-border-default bg-bg-surface p-3 shadow-md"
+          className="fixed inset-x-3 top-16 z-40 rounded-2xl border border-border-default bg-bg-surface p-3 shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
-          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+          <div className="flex items-center justify-between gap-2 border-b border-border-default px-2 pb-2">
             <p className="text-xs font-bold uppercase tracking-wide text-text-muted">
-              Notifications
+              Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
             </p>
-            {visible.length > 0 ? (
+            {unreadCount > 0 ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 px-2 text-xs"
-                onClick={clearAll}
+                disabled={updating}
+                className="h-8 gap-1 px-2 text-xs"
+                onClick={() => void markAllRead()}
               >
-                Clear all
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden />
+                Mark all read
               </Button>
             ) : null}
           </div>
@@ -184,39 +194,73 @@ export function AdminNotifications() {
             <p className="px-2 py-4 text-sm text-brand-magenta" role="alert">
               {error}
             </p>
-          ) : visible.length === 0 ? (
+          ) : items.length === 0 ? (
             <p className="px-2 py-6 text-sm text-text-muted">
               You&apos;re all caught up.
             </p>
           ) : (
-            <ul className="max-h-80 space-y-1 overflow-y-auto">
-              {visible.map((item) => (
+            <ul className="mt-1 max-h-80 space-y-1 overflow-y-auto">
+              {items.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-start gap-1 rounded-xl hover:bg-bg-base"
+                  className={cn(
+                    "flex items-start gap-1 rounded-xl transition hover:bg-bg-base",
+                    !item.isRead && "bg-blob-sky/20",
+                  )}
                 >
                   <Link
                     href={item.href}
                     className="min-w-0 flex-1 px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (!item.isRead) void markRead([item.id]);
+                      setOpen(false);
+                    }}
                   >
-                    <p className="text-sm font-medium text-brand-navy">
-                      {item.title}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      {!item.isRead ? (
+                        <span
+                          aria-hidden
+                          className="h-2 w-2 shrink-0 rounded-full bg-brand-magenta"
+                        />
+                      ) : null}
+                      <p
+                        className={cn(
+                          "text-sm",
+                          item.isRead
+                            ? "font-normal text-text-muted"
+                            : "font-semibold text-brand-navy",
+                        )}
+                      >
+                        {item.title}
+                      </p>
+                    </div>
                     <p className="mt-0.5 text-xs text-text-muted">{item.when}</p>
                   </Link>
-                  <button
-                    type="button"
-                    className="mt-2 mr-2 shrink-0 rounded-lg px-2 py-1 text-xs text-text-muted hover:bg-bg-surface hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-                    aria-label={`Clear notification: ${item.title}`}
-                    onClick={() => dismissOne(item.id)}
-                  >
-                    Clear
-                  </button>
+                  {!item.isRead ? (
+                    <button
+                      type="button"
+                      disabled={updating}
+                      className="mr-2 mt-2 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-text-muted hover:bg-bg-surface hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
+                      aria-label={`Mark notification as read: ${item.title}`}
+                      onClick={() => void markRead([item.id])}
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden />
+                      Read
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
+          <div className="mt-2 border-t border-border-default pt-2 text-center">
+            <Link
+              href="/admin/notifications"
+              className="inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-brand-sky hover:underline"
+              onClick={() => setOpen(false)}
+            >
+              View history &amp; preferences
+            </Link>
+          </div>
         </div>
       ) : null}
     </div>

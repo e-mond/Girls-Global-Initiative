@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   MEDIA_FOLDERS,
@@ -29,6 +30,8 @@ export default function AdminMediaPage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<MediaItem | null>(null);
   const [q, setQ] = useState("");
 
   const load = useCallback(async () => {
@@ -112,26 +115,39 @@ export default function AdminMediaPage() {
     }
   }
 
-  async function remove(id: string) {
-    if (!window.confirm("Delete this media asset? This cannot be undone.")) {
-      return;
-    }
+  async function confirmRemove() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setError(null);
     setSuccess(null);
-    const response = await fetch(
-      `/api/admin/media?id=${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-    );
-    const json = await readJsonResponse<{ error?: { message?: string } }>(
-      response,
-      "Could not delete media.",
-    );
-    if (!response.ok) {
-      setError(json?.error?.message ?? "Could not delete media.");
-      return;
+    try {
+      const response = await fetch(
+        `/api/admin/media?id=${encodeURIComponent(deleteTarget.id)}`,
+        { method: "DELETE" },
+      );
+      const json = await readJsonResponse<{ error?: { message?: string } }>(
+        response,
+        "Could not delete media.",
+      );
+      if (!response.ok) {
+        setError(json?.error?.message ?? "Could not delete media.");
+        return;
+      }
+      setDeleteTarget(null);
+      setSuccess("Media deleted.");
+      await load();
+    } finally {
+      setDeleting(false);
     }
-    setSuccess("Media deleted.");
-    await load();
+  }
+
+  async function copyUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setSuccess("Media URL copied to clipboard.");
+    } catch {
+      setError("Could not copy URL automatically.");
+    }
   }
 
   return (
@@ -255,19 +271,43 @@ export default function AdminMediaPage() {
                 <p className="line-clamp-2 text-xs text-text-muted">
                   {item.altText}
                 </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void remove(item.id)}
-                >
-                  Delete
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void copyUrl(item.url)}
+                  >
+                    Copy URL
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setDeleteTarget(item)}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </div>
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete media asset?"
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.filename}"? Pages referencing this asset may stop displaying it.`
+            : ""
+        }
+        confirmLabel="Delete media"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmRemove()}
+      />
     </section>
   );
 }

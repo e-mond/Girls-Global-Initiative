@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { readJsonResponse } from "@/lib/safe-json";
 
@@ -28,15 +29,20 @@ type Item = {
 export default function AdminDonationsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [actionPending, setActionPending] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<Item | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
+    if (status) params.set("status", status);
     try {
       const response = await fetch(`/api/admin/donations?${params}`);
       const json = await readJsonResponse<{
@@ -53,7 +59,7 @@ export default function AdminDonationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [q]);
+  }, [q, status]);
 
   useEffect(() => {
     void load();
@@ -65,6 +71,7 @@ export default function AdminDonationsPage() {
   ) {
     setActionPending(id + action);
     setError(null);
+    setNotice(null);
     try {
       const response = await fetch("/api/admin/donations", {
         method: "PATCH",
@@ -78,11 +85,52 @@ export default function AdminDonationsPage() {
       if (!response.ok) {
         throw new Error(json?.error?.message ?? "Action failed.");
       }
+      setRejectTarget(null);
+      setNotice(
+        action === "verify"
+          ? "Direct transfer verified."
+          : action === "reject"
+            ? "Direct transfer rejected."
+            : "Confirmation email resent.",
+      );
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed.");
     } finally {
       setActionPending(null);
+    }
+  }
+
+  async function exportCsv() {
+    setExporting(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ format: "csv" });
+      if (q.trim()) params.set("q", q.trim());
+      if (status) params.set("status", status);
+      const response = await fetch(`/api/admin/donations?${params}`);
+      if (!response.ok) {
+        const json = await readJsonResponse<{ error?: { message?: string } }>(
+          response,
+          "Could not export donations.",
+        );
+        throw new Error(json?.error?.message ?? "Could not export donations.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "donations.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not export donations.",
+      );
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -93,12 +141,14 @@ export default function AdminDonationsPage() {
         title="Donations"
         description="Paystack records and direct-transfer notifications. No card data is stored. Email failure never reverses a successful payment."
         actions={
-          <a
-            href="/api/admin/donations?format=csv"
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-border-default bg-bg-surface px-4 text-sm font-medium text-brand-navy hover:border-brand-navy/40"
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportCsv()}
           >
-            Export CSV
-          </a>
+            {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
         }
       />
 
@@ -110,6 +160,19 @@ export default function AdminDonationsPage() {
           className="h-11 flex-1 rounded-xl border border-border-default bg-bg-surface px-3 text-sm outline-none focus:border-brand-sky"
           aria-label="Search donations"
         />
+        <select
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+          className="h-11 rounded-xl border border-border-default bg-bg-surface px-3 text-sm"
+          aria-label="Filter donations by status"
+        >
+          <option value="">All statuses</option>
+          <option value="success">Success</option>
+          <option value="pending_verification">Pending verification</option>
+          <option value="pending">Pending</option>
+          <option value="failed">Failed</option>
+          <option value="rejected">Rejected</option>
+        </select>
         <Button type="button" variant="outline" onClick={() => void load()}>
           Refresh
         </Button>
@@ -118,6 +181,11 @@ export default function AdminDonationsPage() {
       {error ? (
         <p className="text-sm text-brand-magenta" role="alert">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="text-sm text-state-success" role="status">
+          {notice}
         </p>
       ) : null}
 
@@ -186,7 +254,7 @@ export default function AdminDonationsPage() {
                           size="sm"
                           variant="outline"
                           disabled={Boolean(actionPending)}
-                          onClick={() => void runAction(item.id, "reject")}
+                          onClick={() => setRejectTarget(item)}
                         >
                           Reject
                         </Button>
@@ -210,6 +278,22 @@ export default function AdminDonationsPage() {
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        title="Reject direct transfer?"
+        description={
+          rejectTarget
+            ? `Mark ${rejectTarget.reference} (${rejectTarget.currency} ${(rejectTarget.amountMinor / 100).toFixed(2)}) as rejected?`
+            : ""
+        }
+        confirmLabel="Reject transfer"
+        busy={Boolean(actionPending)}
+        onCancel={() => setRejectTarget(null)}
+        onConfirm={() => {
+          if (rejectTarget) void runAction(rejectTarget.id, "reject");
+        }}
+      />
     </section>
   );
 }

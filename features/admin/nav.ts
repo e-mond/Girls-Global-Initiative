@@ -112,6 +112,7 @@ export function adminPageTitle(pathname: string): string {
     "/admin/donations": "Donations",
     "/admin/subscribers": "Subscribers",
     "/admin/subscribers/broadcast": "Broadcast",
+    "/admin/notifications": "Notifications",
     "/admin/users": "Users",
     "/admin/settings": "Settings",
     "/admin/privacy": "Privacy",
