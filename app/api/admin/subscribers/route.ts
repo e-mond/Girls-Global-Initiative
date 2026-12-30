@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { toCsv } from "@/features/exports/csv";
 import { writeAuditLog } from "@/features/audit/write-audit";
 import { requireAdminSession } from "@/features/governance/require-admin";
@@ -165,17 +166,18 @@ export async function PATCH(request: Request) {
   }
 
   const id = (body as { id?: string }).id;
+  const idParsed = z.string().uuid().safeParse(id);
   const status = subscriberStatusSchema.safeParse(
     (body as { status?: string }).status,
   );
-  if (!id || !status.success) {
+  if (!idParsed.success || !status.success) {
     return NextResponse.json(
       { error: { message: "A valid id and status are required." } },
       { status: 400 },
     );
   }
 
-  const item = await adminSetStatus(id, status.data);
+  const item = await adminSetStatus(idParsed.data, status.data);
   if (!item) {
     return NextResponse.json(
       { error: { message: "Subscriber not found." } },
@@ -187,7 +189,7 @@ export async function PATCH(request: Request) {
     actorUserId: access.user.id,
     action: "newsletter.status",
     entityType: "newsletter_subscriber",
-    entityId: id,
+    entityId: idParsed.data,
     summary: `Set subscriber status to ${status.data}`,
   });
 

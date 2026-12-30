@@ -74,7 +74,7 @@ jobs:
           for ggi_attempt in {1..30}; do
             if curl --fail --silent --max-time 2 http://127.0.0.1:8787/api/health > /dev/null; then
               curl --fail --silent --max-time 10 http://127.0.0.1:8787/ > "$RUNNER_TEMP/ggi-home.html"
-              node -e 'require("node:assert/strict").match(require("node:fs").readFileSync(process.env.RUNNER_TEMP + "/ggi-home.html", "utf8"), /Photo credits/)'
+              node -e 'const html = require("node:fs").readFileSync(process.env.RUNNER_TEMP + "/ggi-home.html", "utf8"); const assert = require("node:assert/strict"); assert.match(html, /Girls Global Initiative/); assert.match(html, /Every girl/); assert.match(html, /Born from listening/);'
               test "$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8787/api/admin/users)" = "401"
               exit 0
             fi

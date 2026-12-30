@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { toCsv } from "@/features/exports/csv";
 import { writeAuditLog } from "@/features/audit/write-audit";
 import { requireAdminSession } from "@/features/governance/require-admin";
@@ -106,10 +107,11 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const id = (body as { id?: string }).id;
+  const idParsed = z.string().uuid().safeParse(id);
   const status = submissionStatusSchema.safeParse(
     (body as { status?: string }).status,
   );
-  if (!id || !status.success) {
+  if (!idParsed.success || !status.success) {
     return NextResponse.json(
       { error: { message: "A valid id and status are required." } },
       { status: 400 },
@@ -118,7 +120,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const updated = await updateSubmissionStatus(
     kind.data,
-    id,
+    idParsed.data,
     status.data,
     access.user.id,
   );
@@ -133,7 +135,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     actorUserId: access.user.id,
     action: "submission.status",
     entityType: kind.data,
-    entityId: id,
+    entityId: idParsed.data,
     summary: `Set ${kind.data} status to ${status.data}`,
   });
 

@@ -28,14 +28,63 @@ export type MediaRecord = {
   createdAt: string;
 };
 
-const ALLOWED_MIME = new Set([
+export const SAFE_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/gif",
 ]);
 
+const ALLOWED_MIME = SAFE_IMAGE_MIME_TYPES;
+
 const MAX_BYTES = 5 * 1024 * 1024;
+
+/** Inspect magic bytes so disguised HTML/SVG/scripts cannot be uploaded as images. */
+export function detectImageMimeType(bytes: Buffer): string | null {
+  if (bytes.byteLength < 12) return null;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  // GIF: GIF87a / GIF89a
+  const gifHeader = bytes.subarray(0, 6).toString("ascii");
+  if (gifHeader === "GIF87a" || gifHeader === "GIF89a") {
+    return "image/gif";
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+export function resolveSafeMediaPath(storageKey: string): string | null {
+  if (!storageKey || storageKey.includes("\0")) {
+    return null;
+  }
+  const root = path.resolve(localStorageRoot());
+  const resolved = path.resolve(root, storageKey);
+  if (!resolved.startsWith(root + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
 
 const globalMedia = globalThis as typeof globalThis & {
   __ggiMediaStore?: MediaRecord[];
@@ -94,6 +143,11 @@ export async function saveMediaUpload(input: {
   if (validationError) {
     throw new Error(validationError);
   }
+  const detectedMime = detectImageMimeType(input.bytes);
+  if (!detectedMime || !ALLOWED_MIME.has(detectedMime)) {
+    throw new Error("File contents do not match a supported JPEG, PNG, WebP or GIF image.");
+  }
+  const effectiveMime = detectedMime;
 
   const id = randomUUID();
   const now = new Date();
@@ -105,13 +159,13 @@ export async function saveMediaUpload(input: {
     const uploaded = await uploadImageToCloudinary({
       bytes: input.bytes,
       filename: input.filename,
-      mimeType: input.mimeType,
+      mimeType: effectiveMime,
       folder,
     });
     storageKey = uploaded.storageKey;
     url = uploaded.url;
   } else {
-    const ext = extensionFor(input.mimeType);
+    const ext = extensionFor(effectiveMime);
     storageKey = `${id}.${ext}`;
     const root = localStorageRoot();
     await mkdir(root, { recursive: true });
@@ -124,7 +178,7 @@ export async function saveMediaUpload(input: {
     id,
     filename: input.filename,
     storageKey,
-    mimeType: input.mimeType,
+    mimeType: effectiveMime,
     byteSize: input.bytes.byteLength,
     altText: input.altText.trim(),
     url,

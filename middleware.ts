@@ -20,7 +20,7 @@ export default auth((req) => {
   const { pathname } = req.nextUrl;
   const isLogin = pathname.startsWith("/admin/login");
   const isAdminApi = pathname.startsWith("/api/admin");
-  const signedIn = Boolean(req.auth?.user);
+  const signedIn = Boolean(req.auth?.user?.id && req.auth?.user?.email);
 
   if (!signedIn && isAdminApi && !isPublicAdminApi(pathname)) {
     return NextResponse.json(

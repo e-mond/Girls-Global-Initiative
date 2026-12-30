@@ -7,13 +7,13 @@
 
 ## Current Phase
 
-* **Fix subscribers CSV export 500**
-* **Status:** Complete — PR #60 merged; Worker uploaded
-* **Previous phase:** Users confirm modal + notifications (PR #59)
-* **Current branch:** `main`
+* **Comprehensive Engineering Audit, Security Hardening & Gallery Redesign**
+* **Status:** Complete on `feature/audit-and-remediation` — ready for preview & PR review
+* **Previous phase:** Fix subscribers CSV export 500 (PR #60)
+* **Current branch:** `feature/audit-and-remediation`
 * **Repository:** `e-mond/Girls-Global-Initiative`
-* **Current objective:** Next owner-scoped unit (none queued).
-* **Explicitly deferred:** None for this unit.
+* **Current objective:** Owner review of `feature/audit-and-remediation` and `docs/engineering/COMPREHENSIVE_AUDIT_AND_REMEDIATION_REPORT.md`.
+* **Explicitly deferred:** Production dependency major upgrades (`nodemailer@11`), live Paystack/SMTP/Cloudflare production deployment.
 
 ---
 
@@ -24,6 +24,21 @@ Await next owner-scoped unit.
 ---
 
 # Completed
+
+## Autonomous Engineering Audit, Security Hardening & Gallery Redesign — 29 December 2026
+
+**Branch:** `feature/audit-and-remediation` (from `main` @ `ef64cb9`) — implemented, built, and visually verified.
+
+* Hardened Paystack webhook and soft-verify (`amount`/`currency` validation, mismatch audit log, verification rate limit).
+* Added magic-byte validation for image uploads (`JPEG`/`PNG`/`WebP`/`GIF`) and report PDFs (`%PDF-`), UUID validation, path-traversal guards, `X-Content-Type-Options: nosniff`, and SSRF protections on remote PDF extraction.
+* Added per-entity `WRITABLE_FIELDS` allowlists in `features/content/content-service.ts` to prevent mass assignment; hardened `middleware.ts` and `requireAdminSession()` active-user/role checks; added CSV formula neutralization and settings URL protocol validation.
+* Added `res.cloudinary.com` to `next.config.ts` `images.remotePatterns`.
+* Fixed `DownloadBrandedPdf` multi-page cream backgrounds, `### ` headings, lists, and Markdown links.
+* Redesigned `/gallery` (`components/gallery/gallery-archive.tsx`, `app/(public)/gallery/page.tsx`, `app/admin/(shell)/content/gallery/page.tsx`) with an editorial masonry layout preserving natural aspect ratios, dynamic category filtering, and an accessible keyboard/touch lightbox (`z-[100]`).
+* Updated `zod` (`4.6.7`), `dompurify` (`3.5.2`), and `semver` (`7.8.6`) to resolve 3 production advisories; documented 6 remaining upstream advisories (`next@15.5.28`, `nodemailer@8.0.11`) as accepted-risk pending owner approval.
+* Added atomic `claimDonationSuccess()` concurrency guard for Paystack webhooks and port/timeout/size limits on remote PDF extraction.
+* Verified `lint` (`0`), `type-check` (`0`), Playwright `79/79` (`0`), Cypress E2E `1/1` (`0`), `next build` (`0`), and `cf:build` (`0`); updated `.github/workflows/ci.yml` Worker smoke assertions and added strict PDF host allowlist (`features/reports/extract-pdf.ts`).
+* Documented full findings, upgrade plan, and verification in `docs/engineering/COMPREHENSIVE_AUDIT_AND_REMEDIATION_REPORT.md` and `docs/engineering/DEPENDENCY_UPGRADE_PLAN.md`.
 
 ## Real photography replacement — 26 October 2026
 

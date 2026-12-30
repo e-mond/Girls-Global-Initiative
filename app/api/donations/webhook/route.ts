@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/features/audit/write-audit";
 import {
+  claimDonationSuccess,
   findDonationByReference,
   markDonationOutcome,
-  markDonationSuccess,
   scheduleDonationThankYou,
   verifyPaystackSignature,
 } from "@/features/donations/service";
@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     data?: {
       id?: number | string;
       reference?: string;
+      amount?: number;
+      currency?: string;
       channel?: string;
       paid_at?: string;
       customer?: { email?: string };
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
   }
 
   const existing = await findDonationByReference(reference);
-  if (!existing) {
+  if (!existing || existing.method !== "paystack") {
     return NextResponse.json({ received: true });
   }
 
@@ -57,12 +59,40 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, duplicate: true });
     }
 
-    const updated = await markDonationSuccess({
+    const paidAmount = Number(event.data?.amount);
+    const paidCurrency = (event.data?.currency ?? existing.currency).toUpperCase();
+    if (
+      !Number.isFinite(paidAmount) ||
+      paidAmount !== existing.amountMinor ||
+      paidCurrency !== existing.currency.toUpperCase()
+    ) {
+      await writeAuditLog({
+        actorUserId: null,
+        action: "donation.webhook_mismatch",
+        entityType: "donation",
+        entityId: existing.id,
+        summary: "Paystack charge.success rejected due to amount or currency mismatch",
+        metadata: {
+          reference,
+          expectedAmount: existing.amountMinor,
+          paidAmount: Number.isFinite(paidAmount) ? paidAmount : null,
+          expectedCurrency: existing.currency,
+          paidCurrency,
+        },
+      });
+      return NextResponse.json({ received: true, mismatch: true });
+    }
+
+    const { record: updated, transitioned } = await claimDonationSuccess({
       reference,
       paystackEventId: event.data?.id != null ? String(event.data.id) : null,
       channel: event.data?.channel ?? null,
       paidAt: event.data?.paid_at ? new Date(event.data.paid_at) : new Date(),
     });
+
+    if (!transitioned) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
 
     if (updated) {
       scheduleDonationThankYou(updated);

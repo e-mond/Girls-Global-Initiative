@@ -64,12 +64,21 @@ export function DownloadBrandedPdf({
       const maxWidth = pageWidth - margin * 2;
       let y = 0;
 
+      const addCreamPage = () => {
+        doc.addPage();
+        doc.setFillColor(...CREAM);
+        doc.rect(0, 0, pageWidth, pageHeight, "F");
+        y = margin + 28;
+      };
+
       const ensureSpace = (needed: number) => {
         if (y + needed > pageHeight - 64) {
-          doc.addPage();
-          y = margin + 28;
+          addCreamPage();
         }
       };
+
+      const stripMarkdownLinks = (text: string) =>
+        text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1");
 
       // Cover
       doc.setFillColor(...NAVY);
@@ -131,8 +140,18 @@ export function DownloadBrandedPdf({
           doc.setTextColor(...NAVY);
           doc.setFont("helvetica", "bold");
           doc.setFontSize(14);
-          doc.text(block.replace(/^##\s+/, ""), margin + 10, y);
+          doc.text(stripMarkdownLinks(block.replace(/^##\s+/, "")), margin + 10, y);
           y += 22;
+          continue;
+        }
+        if (block.startsWith("### ")) {
+          y += 8;
+          ensureSpace(28);
+          doc.setTextColor(...NAVY);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(12);
+          doc.text(stripMarkdownLinks(block.replace(/^###\s+/, "")), margin, y);
+          y += 18;
           continue;
         }
         if (/^\[[^\]]+\]\([^)]+\)$/.test(block)) continue;
@@ -148,7 +167,7 @@ export function DownloadBrandedPdf({
               line
                 .slice(1, -1)
                 .split("|")
-                .map((cell) => cell.replace(/\*\*/g, "").trim()),
+                .map((cell) => stripMarkdownLinks(cell).replace(/\*\*/g, "").trim()),
             );
           for (const [rowIndex, row] of rows.entries()) {
             const text = row.join("  ·  ");
@@ -168,13 +187,17 @@ export function DownloadBrandedPdf({
         }
 
         const isList = lines.every(
-          (line) => line.startsWith("•") || /^\*\*[^*]+\*\*:/.test(line),
+          (line) =>
+            /^([•\-*]|\d+[.)])\s+/.test(line) ||
+            /^\*\*[^*]+\*\*\s*:/.test(line),
         );
         if (isList) {
           doc.setFontSize(10.5);
           doc.setTextColor(55, 55, 65);
           for (const item of lines) {
-            const clean = item.replace(/^•\s+/, "").replace(/\*\*/g, "");
+            const clean = stripMarkdownLinks(
+              item.replace(/^([•\-*]|\d+[.)])\s+/, "").replace(/\*\*/g, ""),
+            );
             const wrapped = wrapLines(doc, `• ${clean}`, maxWidth);
             for (const [lineIndex, line] of wrapped.entries()) {
               ensureSpace(14);
@@ -194,7 +217,7 @@ export function DownloadBrandedPdf({
         doc.setTextColor(55, 55, 65);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10.5);
-        const clean = block.replace(/\*\*/g, "");
+        const clean = stripMarkdownLinks(block).replace(/\*\*/g, "");
         for (const line of wrapLines(doc, clean, maxWidth)) {
           ensureSpace(14);
           doc.text(line, margin, y);

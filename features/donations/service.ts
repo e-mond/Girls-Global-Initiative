@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
-import { desc, eq, like } from "drizzle-orm";
+import { and, desc, eq, like, ne } from "drizzle-orm";
 import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { donations } from "@/db/schema";
@@ -255,12 +255,12 @@ export async function findDonationById(
   return row ? serialize(row as never) : null;
 }
 
-export async function markDonationSuccess(input: {
+export async function claimDonationSuccess(input: {
   reference: string;
   paystackEventId?: string | null;
   channel?: string | null;
   paidAt?: Date | null;
-}): Promise<DonationRecord | null> {
+}): Promise<{ record: DonationRecord | null; transitioned: boolean }> {
   const db = getDb();
   const now = input.paidAt ?? new Date();
 
@@ -268,33 +268,49 @@ export async function markDonationSuccess(input: {
     const found = store().items.find(
       (item) => item.reference === input.reference,
     );
-    if (!found) return null;
-    if (found.status === "success") return found;
+    if (!found) return { record: null, transitioned: false };
+    if (found.status === "success") return { record: found, transitioned: false };
     found.status = "success";
     found.paystackEventId = input.paystackEventId ?? found.paystackEventId;
     found.channel = input.channel ?? found.channel;
     found.paidAt = now.toISOString();
     found.updatedAt = now.toISOString();
-    return found;
+    return { record: found, transitioned: true };
   }
-
-  const existing = await findDonationByReference(input.reference);
-  if (!existing) return null;
-  if (existing.status === "success") return existing;
 
   const [row] = await db
     .update(donations)
     .set({
       status: "success",
-      paystackEventId: input.paystackEventId ?? existing.paystackEventId,
-      channel: input.channel ?? existing.channel,
+      paystackEventId: input.paystackEventId ?? null,
+      channel: input.channel ?? null,
       paidAt: now,
       updatedAt: now,
     })
-    .where(eq(donations.reference, input.reference))
+    .where(
+      and(
+        eq(donations.reference, input.reference),
+        ne(donations.status, "success"),
+      ),
+    )
     .returning();
 
-  return serialize(row as never);
+  if (row) {
+    return { record: serialize(row as never), transitioned: true };
+  }
+
+  const existing = await findDonationByReference(input.reference);
+  return { record: existing, transitioned: false };
+}
+
+export async function markDonationSuccess(input: {
+  reference: string;
+  paystackEventId?: string | null;
+  channel?: string | null;
+  paidAt?: Date | null;
+}): Promise<DonationRecord | null> {
+  const { record } = await claimDonationSuccess(input);
+  return record;
 }
 
 /** Mark a Paystack checkout as failed or abandoned (never overrides success). */
@@ -555,7 +571,10 @@ export function mapPaystackGatewayStatus(
   }
 }
 
-export async function verifyPaystackTransaction(reference: string): Promise<{
+export async function verifyPaystackTransaction(
+  reference: string,
+  expected?: { amountMinor: number; currency: string },
+): Promise<{
   outcome: PaystackVerifyOutcome;
   success: boolean;
   channel?: string;
@@ -574,9 +593,37 @@ export async function verifyPaystackTransaction(reference: string): Promise<{
       },
     );
     const json = (await response.json()) as {
-      data?: { status?: string; channel?: string; paid_at?: string };
+      status?: boolean;
+      data?: {
+        status?: string;
+        channel?: string;
+        paid_at?: string;
+        amount?: number;
+        currency?: string;
+        reference?: string;
+      };
     };
     const outcome = mapPaystackGatewayStatus(json.data?.status);
+    if (outcome === "success" && expected) {
+      const paidAmount = Number(json.data?.amount);
+      const paidCurrency = (json.data?.currency ?? "GHS").toUpperCase();
+      const returnedRef = json.data?.reference;
+      if (
+        !Number.isFinite(paidAmount) ||
+        paidAmount !== expected.amountMinor ||
+        paidCurrency !== expected.currency.toUpperCase() ||
+        (returnedRef && returnedRef !== reference)
+      ) {
+        console.error("[donations] Paystack verify amount/currency mismatch", {
+          reference,
+          expectedAmount: expected.amountMinor,
+          paidAmount,
+          expectedCurrency: expected.currency,
+          paidCurrency,
+        });
+        return { outcome: "failed", success: false };
+      }
+    }
     return {
       outcome,
       success: outcome === "success",

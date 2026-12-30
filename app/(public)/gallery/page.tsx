@@ -1,4 +1,17 @@
+import Link from "next/link";
+import { Camera, MapPin, Users } from "lucide-react";
+import { GalleryArchive } from "@/components/gallery/gallery-archive";
+import {
+  ContentSection,
+  CtaBand,
+} from "@/components/layout/content-section";
+import {
+  IconFeatureGrid,
+  PhotoBand,
+} from "@/components/layout/editorial";
+import { PageHeroPhoto } from "@/components/layout/public-page-intro";
 import { PAGE_SEO } from "@/content/page-seo";
+import { getPublicGalleryItems } from "@/features/content/public-content";
 import { buildPageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = buildPageMetadata({
@@ -6,20 +19,6 @@ export const metadata = buildPageMetadata({
   description: PAGE_SEO.gallery.description,
   path: "/gallery",
 });
-
-import Image from "next/image";
-import Link from "next/link";
-import { Camera, MapPin, Users } from "lucide-react";
-import {
-  IconFeatureGrid,
-  PhotoBand,
-} from "@/components/layout/editorial";
-import {
-  ContentSection,
-  CtaBand,
-} from "@/components/layout/content-section";
-import { PageHeroPhoto } from "@/components/layout/public-page-intro";
-import { getPublicGalleryItems } from "@/features/content/public-content";
 
 export default async function GalleryPage() {
   const items = await getPublicGalleryItems();
@@ -30,9 +29,9 @@ export default async function GalleryPage() {
       <PageHeroPhoto
         breadcrumb="Gallery"
         badge="Gallery"
-        meta="Field moments · Dignity first"
+        meta="Visual archive · Dignity first"
         title="Moments from the work with girls."
-        description="Field moments from school engagement, community visits, and safe spaces."
+        description="A visual archive of school engagement, health outreach, mentorship circles, and community gatherings."
         imageSrc="/home/community-1.jpg?v=20261026"
         imageAlt="Two schoolgirls reading a book together outdoors in Ghana"
         ctas={[
@@ -68,64 +67,42 @@ export default async function GalleryPage() {
       </ContentSection>
 
       <ContentSection
-        eyebrow="From the field"
+        eyebrow="Visual archive"
         title="A living gallery of GGI's community work."
         description={
           showingPlaceholders
-            ? "Programme photographs will appear here as they are published."
-            : "Moments from GGI school visits, health programmes and community gatherings."
+            ? "Programme photographs will appear here as they are published. Select any photograph to view it in full."
+            : "Moments from GGI school visits, health programmes and community gatherings. Select any photograph to view it in full."
         }
         tone="cream"
       >
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
-            <li key={item.id}>
-              <article className="group relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-brand-navy">
-                <Image
-                  src={item.imageSrc}
-                  alt={item.caption || item.title}
-                  fill
-                  className="object-cover object-top transition duration-300 group-hover:scale-[1.03]"
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                />
-                <div
-                  aria-hidden
-                  className="absolute inset-0 bg-gradient-to-t from-brand-navy/85 via-brand-navy/20 to-transparent"
-                />
-                {item.badge ? (
-                  <span className="absolute right-3 top-3 rounded-full bg-[#ffb347] px-3 py-1 text-[11px] font-semibold text-brand-navy">
-                    {item.badge}
-                  </span>
-                ) : null}
-                <div className="absolute inset-x-0 bottom-0 p-5">
-                  <h2 className="font-display text-lg font-bold text-white">
-                    {item.title}
-                  </h2>
-                  {item.caption ? (
-                    <p className="mt-1 text-sm text-white/85">{item.caption}</p>
-                  ) : null}
-                  {item.location ? (
-                    <p className="mt-2 text-xs text-white/70">{item.location}</p>
-                  ) : null}
-                </div>
-              </article>
-            </li>
-          ))}
-        </ul>
+        <GalleryArchive
+          items={items}
+          showingPlaceholders={showingPlaceholders}
+        />
         <p className="mt-8 text-sm text-text-muted">
           Explore community context on{" "}
-          <Link href="/communities" className="font-semibold text-brand-sky hover:underline">
+          <Link
+            href="/communities"
+            className="font-semibold text-brand-sky hover:underline"
+          >
             Communities
           </Link>{" "}
           or invite GGI via{" "}
-          <Link href="/partner" className="font-semibold text-brand-sky hover:underline">
+          <Link
+            href="/partner"
+            className="font-semibold text-brand-sky hover:underline"
+          >
             Partner
           </Link>
           .
         </p>
       </ContentSection>
 
-      <PhotoBand src="/our-story/journey.jpg?v=20261026" alt="Schoolchildren gathering for a tree-planting activity in Ghana" />
+      <PhotoBand
+        src="/our-story/journey.jpg?v=20261026"
+        alt="Schoolchildren gathering for a tree-planting activity in Ghana"
+      />
 
       <CtaBand
         title="Share a community invitation."
