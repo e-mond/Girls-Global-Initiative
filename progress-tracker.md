@@ -7,23 +7,35 @@
 
 ## Current Phase
 
-* **Comprehensive Engineering Audit, Security Hardening & Gallery Redesign**
-* **Status:** Complete on `feature/audit-and-remediation` — ready for preview & PR review
-* **Previous phase:** Fix subscribers CSV export 500 (PR #60)
-* **Current branch:** `feature/audit-and-remediation`
+* **Full Product Completion, Dashboard Modernisation, Responsive Experience, Notifications, Events/Gallery & End-to-End Testing**
+* **Status:** Complete on `feature/ggi-product-completion` — ready for PR review
+* **Previous phase:** Comprehensive Engineering Audit, Security Hardening & Gallery Redesign (merged to `main` @ `01d8fbe`)
+* **Current branch:** `feature/ggi-product-completion`
 * **Repository:** `e-mond/Girls-Global-Initiative`
-* **Current objective:** Owner review of `feature/audit-and-remediation` and `docs/engineering/COMPREHENSIVE_AUDIT_AND_REMEDIATION_REPORT.md`.
-* **Explicitly deferred:** Production dependency major upgrades (`nodemailer@11`), live Paystack/SMTP/Cloudflare production deployment.
+* **Current objective:** Owner review of PR for `feature/ggi-product-completion` and engineering reports in `docs/engineering/`.
+* **Explicitly deferred:** Production dependency major upgrades (`next@16`, `nodemailer@11`), live Cloudflare deployment & `0015_admin_notifications.sql` production DB migration.
 
 ---
 
 ## Current Goal
 
-Await next owner-scoped unit.
+Await owner PR review and merge/deployment approval.
 
 ---
 
 # Completed
+
+## Full Product Completion, Admin Notifications, Homepage Events/Gallery & E2E Testing — 30 December 2026
+
+**Branch:** `feature/ggi-product-completion` (from `origin/main` @ `01d8fbe`) — implemented, built, and verified.
+
+* Added persistent per-user admin notification read state & category preferences (`db/schema.ts`, `db/migrations/0015_admin_notifications.sql`, `features/admin/notifications-service.ts`, `/api/admin/notifications*`), upgraded `AdminNotifications` topbar dropdown (60s visibility-aware polling, responsive mobile layout), and added `/admin/notifications` history & preferences page.
+* Hardened admin workflows: `/admin/donations` status filter, filtered fetch+blob CSV export, and `ConfirmDialog` before rejecting transfers; `/admin/submissions` filtered fetch+blob CSV export and `updatingId` disabled state; `/admin/subscribers` duplicate-submission guards; `/admin/content/media` `ConfirmDialog` and `Copy URL` action.
+* Added CMS-backed `HomeEventsCarousel` (`Africa/Accra` status badges, keyboard & touch scroll-snap, `prefers-reduced-motion`) and curated `HomeGallery` (top 4 published items) to the homepage (`/`).
+* Fixed `320px` horizontal overflow on `/get-involved/donate` by adding `min-w-0` to grid children in `app/(public)/get-involved/donate/page.tsx`.
+* Added `tests/unit/product-completion.spec.ts` covering notification API 401s, homepage Events & Gallery integration, public E2E journey, and `320px`/`390px`/`768px`/`1440px` responsive overflow checks.
+* Verified `npm.cmd run lint` (`0`), `npm.cmd run type-check` (`0`), `npm.cmd run build` (`0`, 98/98 routes), `npx.cmd playwright test` (`87/87` passed, `0`), `npm.cmd run test:e2e` (`1/1` passed, `0`), `npm.cmd run cf:build` (`0`), and tracked secret scan (`0` matches).
+* Published [`GGI_FULL_PRODUCT_AUDIT.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_FULL_PRODUCT_AUDIT.md), [`GGI_PRODUCT_COMPLETION_REPORT.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_PRODUCT_COMPLETION_REPORT.md), [`GGI_END_TO_END_TEST_REPORT.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_END_TO_END_TEST_REPORT.md), [`GGI_SECURITY_HARDENING_REPORT.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_SECURITY_HARDENING_REPORT.md), and [`GGI_PRODUCTION_CONFIGURATION_CHECKLIST.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_PRODUCTION_CONFIGURATION_CHECKLIST.md).
 
 ## Autonomous Engineering Audit, Security Hardening & Gallery Redesign — 29 December 2026
 

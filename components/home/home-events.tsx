@@ -1,11 +1,24 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
+import { ArrowRight } from "lucide-react";
+import { HomeEventsCarousel } from "@/components/home/home-events-carousel";
+import { Reveal } from "@/components/motion/reveal";
 import { getPublicEvents } from "@/features/content/public-content";
 
-/** Homepage events strip. Uses CMS when published; otherwise clear placeholders. */
+/** Homepage events section fed by published CMS events (with Africa/Accra lifecycle). */
 export async function HomeEvents() {
-  const items = await getPublicEvents(3);
+  const all = await getPublicEvents(6);
+  // Prioritise upcoming and postponed events first, followed by recent/past.
+  const ordered = [...all].sort((a, b) => {
+    const rank = (status: string) =>
+      status === "upcoming"
+        ? 0
+        : status === "postponed"
+          ? 1
+          : status === "past"
+            ? 2
+            : 3;
+    return rank(a.displayStatus) - rank(b.displayStatus);
+  });
 
   return (
     <section className="bg-blob-sky/30 px-4 py-16 lg:px-6 lg:py-20">
@@ -21,62 +34,21 @@ export async function HomeEvents() {
           </div>
           <Link
             href="/events"
-            className="text-sm font-semibold text-brand-sky hover:underline"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-sky hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
           >
-            All events
+            See All Events
+            <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </Reveal>
-        <Stagger
-          className={
-            items.length >= 3
-              ? "mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3"
-              : "mt-10 grid gap-5 lg:grid-cols-2"
-          }
-        >
-          {items.map((item) => {
-            const href = item.isPlaceholder
-              ? "/events"
-              : `/events/${item.slug}`;
-            return (
-              <StaggerItem key={item.id}>
-                <Link
-                  href={href}
-                  className="flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-border-default bg-bg-surface transition hover:border-brand-sky/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-                  aria-label={
-                    item.isPlaceholder
-                      ? "Browse events"
-                      : `View details for ${item.title}`
-                  }
-                >
-                  <div className="relative min-h-[140px] bg-blob-pink/30">
-                    {item.imageSrc ? (
-                      <Image
-                        src={item.imageSrc}
-                        alt={item.title}
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 1024px) 100vw, 33vw"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-display text-xl font-bold text-brand-navy">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-text-muted">
-                      {item.summary}
-                    </p>
-                    {!item.isPlaceholder ? (
-                      <span className="mt-4 inline-flex text-sm font-semibold text-brand-magenta">
-                        View details
-                      </span>
-                    ) : null}
-                  </div>
-                </Link>
-              </StaggerItem>
-            );
-          })}
-        </Stagger>
+
+        {ordered.length === 0 ? (
+          <p className="mt-8 rounded-[1.5rem] border border-dashed border-border-default bg-bg-surface p-8 text-sm text-text-muted">
+            No events are listed yet. Check back soon or invite GGI to your
+            school or community.
+          </p>
+        ) : (
+          <HomeEventsCarousel items={ordered} />
+        )}
       </div>
     </section>
   );

@@ -377,3 +377,31 @@ export const siteSettings = pgTable("site_settings", {
     .defaultNow()
     .notNull(),
 });
+
+/** Per-staff read receipts for aggregated admin notifications. */
+export const adminNotificationReads = pgTable("admin_notification_reads", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  notificationKey: text("notification_key").notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Per-staff notification category preferences. */
+export const adminNotificationPreferences = pgTable(
+  "admin_notification_preferences",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    submissions: boolean("submissions").notNull().default(true),
+    donations: boolean("donations").notNull().default(true),
+    newsletter: boolean("newsletter").notNull().default(true),
+    content: boolean("content").notNull().default(true),
+    account: boolean("account").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+);

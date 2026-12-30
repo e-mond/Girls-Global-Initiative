@@ -37,6 +37,8 @@ export default function AdminSubmissionsPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -68,18 +70,55 @@ export default function AdminSubmissionsPage() {
   }, [load]);
 
   async function setItemStatus(id: string, next: SubmissionStatus) {
+    setUpdatingId(id);
     setError(null);
-    const response = await fetch(`/api/admin/submissions/${kind}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status: next }),
-    });
-    const json = await response.json();
-    if (!response.ok) {
-      setError(json?.error?.message ?? "Could not update status.");
-      return;
+    try {
+      const response = await fetch(`/api/admin/submissions/${kind}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: next }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        setError(json?.error?.message ?? "Could not update status.");
+        return;
+      }
+      await load();
+    } finally {
+      setUpdatingId(null);
     }
-    await load();
+  }
+
+  async function exportCsv() {
+    setExporting(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ format: "csv" });
+      if (q.trim()) params.set("q", q.trim());
+      if (status) params.set("status", status);
+      const response = await fetch(
+        `/api/admin/submissions/${kind}?${params.toString()}`,
+      );
+      if (!response.ok) {
+        const json = await response.json().catch(() => null);
+        throw new Error(json?.error?.message ?? "Could not export submissions.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${kind}-submissions.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not export submissions.",
+      );
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -89,12 +128,14 @@ export default function AdminSubmissionsPage() {
         title="Submissions"
         description="Review volunteer applications, partnership requests and contact messages."
         actions={
-          <a
-            href={`/api/admin/submissions/${kind}?format=csv`}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-border-default bg-bg-surface px-4 text-sm font-medium text-brand-navy hover:border-brand-navy/40"
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportCsv()}
           >
-            Export CSV
-          </a>
+            {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
         }
       />
 
@@ -204,7 +245,9 @@ export default function AdminSubmissionsPage() {
                             variant={
                               item.status === value ? "secondary" : "outline"
                             }
-                            disabled={item.status === value}
+                            disabled={
+                              item.status === value || updatingId === item.id
+                            }
                             onClick={() => void setItemStatus(item.id, value)}
                           >
                             {STATUS_LABELS[value]}
@@ -242,7 +285,7 @@ export default function AdminSubmissionsPage() {
                       type="button"
                       size="sm"
                       variant={item.status === value ? "secondary" : "outline"}
-                      disabled={item.status === value}
+                      disabled={item.status === value || updatingId === item.id}
                       onClick={() => void setItemStatus(item.id, value)}
                     >
                       {STATUS_LABELS[value]}
