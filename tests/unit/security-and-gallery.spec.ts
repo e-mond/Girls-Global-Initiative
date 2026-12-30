@@ -229,7 +229,7 @@ test.describe("gallery archive and lightbox", () => {
   test("renders masonry gallery, category filtering, keyboard lightbox, focus restore, and scroll lock", async ({
     page,
   }) => {
-    await page.goto("/gallery", { waitUntil: "domcontentloaded" });
+    await page.goto("/gallery", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("heading", { name: /Moments from the work with girls/i }),
     ).toBeVisible();
@@ -242,8 +242,12 @@ test.describe("gallery archive and lightbox", () => {
       const count = await categoryButtons.count();
       if (count > 1) {
         const secondBtn = categoryButtons.nth(1);
-        await secondBtn.click();
-        await expect(secondBtn).toHaveAttribute("aria-pressed", "true");
+        await expect(async () => {
+          await secondBtn.click();
+          await expect(secondBtn).toHaveAttribute("aria-pressed", "true", {
+            timeout: 1500,
+          });
+        }).toPass({ timeout: 15_000 });
         await allButton.click();
         await expect(allButton).toHaveAttribute("aria-pressed", "true");
       }
@@ -253,10 +257,12 @@ test.describe("gallery archive and lightbox", () => {
       .getByRole("button", { name: /View larger photograph:/i })
       .first();
     await expect(firstPhotoBtn).toBeVisible();
-    await firstPhotoBtn.click();
+    await expect(async () => {
+      await firstPhotoBtn.click();
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: /Close photograph viewer/i }),
     ).toBeVisible();

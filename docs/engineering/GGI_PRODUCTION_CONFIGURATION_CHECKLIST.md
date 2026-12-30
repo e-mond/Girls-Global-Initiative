@@ -7,12 +7,11 @@
 ---
 
 ## 1. Pre-Migration Backup and Verification
-- [ ] Take a Neon Postgres branch/snapshot backup before running schema changes.
-- [ ] Verify `0014_*` (prior migrations) are already applied in the target Neon production database.
+- [ ] **Awaiting GGI approval:** Take a Neon Postgres branch/snapshot backup before running schema changes.
+- [ ] Verify `0014_content_programme_status.sql` is already applied in the target Neon production database.
 - [ ] Confirm `users` table exists with `id uuid PRIMARY KEY` (referenced by both new tables via `ON DELETE CASCADE`).
 
 ## 2. Migration Execution Instructions (Do NOT run automatically without owner approval)
-Run against the target Neon database using Drizzle or `psql`:
 ```bash
 # Option A: Drizzle kit migrate (using production DATABASE_URL in a secure shell)
 npx drizzle-kit migrate
@@ -23,7 +22,6 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0015_admin_notification
 *Note:* `0015_admin_notifications.sql` uses `CREATE TABLE IF NOT EXISTS` and `CREATE UNIQUE INDEX IF NOT EXISTS` and performs no destructive alterations on existing tables.
 
 ## 3. Migration Post-Checks
-Verify tables and indexes exist:
 ```sql
 SELECT table_name
 FROM information_schema.tables
@@ -36,16 +34,34 @@ WHERE tablename = 'admin_notification_reads';
 ```
 Expected: both tables present and `admin_notification_reads_user_key_idx` unique index present.
 
-## 4. Required Cloudflare Worker Environment Configuration
-Verify all secrets and environment variables are set in Cloudflare Workers (never commit values):
-- [ ] `DATABASE_URL` — Neon Postgres pooled connection string
-- [ ] `AUTH_SECRET` / `NEXTAUTH_SECRET` — Auth.js signing secret
-- [ ] `NEXTAUTH_URL` / `NEXT_PUBLIC_SITE_URL` — `https://girlsglobalinitiative.org`
-- [ ] `PAYSTACK_SECRET_KEY` & `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` — Live/test Paystack keys per environment
-- [ ] `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- [ ] `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — Transactional email configuration
+## 4. Cloudflare Worker Environment Configuration Inventory
 
-Cloudflare Build Settings (verified):
+### Already Configured in [`wrangler.jsonc`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/wrangler.jsonc) (`vars` — Verified)
+- `AUTH_URL`: `https://girlsglobalinitiative.org`
+- `NEXT_PUBLIC_SITE_URL`: `https://girlsglobalinitiative.org`
+- `NEXT_PUBLIC_ENABLE_MSW`: `false`
+- `NEXT_PUBLIC_MOCK_API`: `false`
+- `BING_SITE_VERIFICATION`: configured
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_FOLDER`: configured
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`, `SMTP_REPLY_TO`: configured
+- `ORG_ACCOUNT_NAME`, `ORG_MOBILE_MONEY`: configured
+
+### Required Secrets in Cloudflare Worker Settings → Variables and Secrets (Awaiting Owner Verification)
+- [ ] `DATABASE_URL` — Neon Postgres pooled connection string (Required)
+- [ ] `AUTH_SECRET` (or `NEXTAUTH_SECRET`) — Auth.js signing secret (Required)
+- [ ] `PAYSTACK_SECRET_KEY` — Paystack secret key (Required for online donations & webhook verification)
+- [ ] `PAYSTACK_PUBLIC_KEY` — Paystack public key (Required for online checkout)
+- [ ] `PAYSTACK_WEBHOOK_SECRET` — Paystack webhook signing secret if distinct from `PAYSTACK_SECRET_KEY` (Recommended)
+- [ ] `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — Cloudinary signed uploads (Required for media uploads)
+- [ ] `SMTP_PASS` — SMTP password / app password (Required for transactional email)
+
+### Optional Runtime Variables
+- `REPORTS_ALLOWED_PDF_HOSTS` — Comma-separated extra trusted HTTPS hostnames for remote PDF extraction (defaults to `res.cloudinary.com`, `girlsglobalinitiative.org`, `www.girlsglobalinitiative.org`)
+- `STAFF_NOTIFY_EMAIL` — Staff notification recipient address
+- `ORG_BANK_NAME`, `ORG_ACCOUNT_NUMBER`, `ORG_TRANSFER_NOTES` — Additional direct transfer display details
+- `GOOGLE_SITE_VERIFICATION` — Optional Search Console verification meta tag
+
+### Cloudflare Build Settings (Verified)
 - **Production Build Command:** `npm run build:cloudflare`
 - **Production Deploy Command:** `npx opennextjs-cloudflare deploy`
 - **Root Directory:** `/`
@@ -68,4 +84,4 @@ Cloudflare Build Settings (verified):
 ## 7. Post-Release Monitoring
 - [ ] Monitor Cloudflare Worker logs for `/api/admin/notifications*` `500` responses or Neon connection errors.
 - [ ] Verify `/api/health` returns `200 OK` and `/` renders Events carousel & Gallery section cleanly.
-- [ ] Track major dependency upgrade plan ([`docs/engineering/DEPENDENCY_UPGRADE_PLAN.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/DEPENDENCY_UPGRADE_PLAN.md)) for separate owner-approved scheduling.
+- [ ] Track remaining dependency upgrades ([`docs/engineering/DEPENDENCY_UPGRADE_PLAN.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/DEPENDENCY_UPGRADE_PLAN.md)).
