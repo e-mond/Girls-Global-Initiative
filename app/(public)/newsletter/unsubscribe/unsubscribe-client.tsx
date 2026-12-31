@@ -46,9 +46,14 @@ export default function NewsletterUnsubscribeClient() {
   }, [token]);
 
   useEffect(() => {
-    if (token && auto) {
-      void unsubscribe();
-    }
+    if (!token || !auto) return;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void unsubscribe();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token, auto, unsubscribe]);
 
   return (

@@ -8,14 +8,16 @@ export default function NewsletterConfirmClient() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
   const [state, setState] = useState<"loading" | "success" | "error">(
-    "loading",
+    token ? "loading" : "error",
   );
-  const [message, setMessage] = useState("Confirming your subscription…");
+  const [message, setMessage] = useState(
+    token
+      ? "Confirming your subscription…"
+      : "This confirmation link is missing a token.",
+  );
 
   useEffect(() => {
     if (!token) {
-      setState("error");
-      setMessage("This confirmation link is missing a token.");
       return;
     }
 

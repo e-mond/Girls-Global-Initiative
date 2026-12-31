@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Menu, Settings, UserCircle } from "lucide-react";
 import { AdminNotifications } from "@/components/admin/admin-notifications";
 import { AdminSignOutButton } from "@/components/admin/admin-sign-out-button";
@@ -23,13 +23,20 @@ export function AdminTopbar({
   const pathname = usePathname();
   const { toggleMobileNav } = useAdminShell();
   const title = adminPageTitle(pathname);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const accountOpen = openPath === pathname;
+  const setAccountOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setOpenPath((prev) => {
+        const current = prev === pathname;
+        const resolved = typeof next === "function" ? next(current) : next;
+        return resolved ? pathname : null;
+      });
+    },
+    [pathname],
+  );
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setAccountOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -47,7 +54,7 @@ export function AdminTopbar({
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [accountOpen]);
+  }, [accountOpen, setAccountOpen]);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border-default bg-bg-surface/95 px-4 backdrop-blur-md sm:px-6">

@@ -41,7 +41,13 @@ export default function AdminAuditPageClient() {
   }, []);
 
   useEffect(() => {
-    void load(query);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load(query);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load, query]);
 
   function onSearchChange(value: string) {

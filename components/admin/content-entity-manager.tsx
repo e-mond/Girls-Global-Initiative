@@ -124,7 +124,13 @@ export function ContentEntityManager({
   }, [entity, filterItems]);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const visibleItems = useMemo(() => {

@@ -33,7 +33,13 @@ export default function AdminSettingsPageClient() {
   }, []);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   async function onSave(event: FormEvent) {
