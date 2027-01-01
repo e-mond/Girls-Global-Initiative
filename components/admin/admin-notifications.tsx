@@ -64,17 +64,30 @@ export function AdminNotifications() {
   }, []);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void load(true);
       }
     }, 60_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [load]);
 
   useEffect(() => {
-    if (open) void load();
+    if (!open) return;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, load]);
 
   useEffect(() => {

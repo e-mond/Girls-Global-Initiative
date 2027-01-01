@@ -28,12 +28,16 @@ function RequiredMark() {
 export function DonationForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [method, setMethod] = useState<MethodChoice>(() => {
-    const requested = searchParams.get("method");
-    return requested === "direct" || requested === "paystack"
-      ? requested
-      : "choose";
-  });
+  const requestedMethod = searchParams.get("method");
+  const [selectedMethod, setSelectedMethod] = useState<MethodChoice | null>(
+    null,
+  );
+  const method: MethodChoice =
+    selectedMethod ??
+    (requestedMethod === "direct" || requestedMethod === "paystack"
+      ? requestedMethod
+      : "choose");
+  const setMethod = setSelectedMethod;
   const [amount, setAmount] = useState<number>(50);
   const [custom, setCustom] = useState("");
   const [frequency, setFrequency] = useState<"one_time" | "monthly_intent">(
@@ -50,13 +54,6 @@ export function DonationForm() {
   const [transferReference, setTransferReference] = useState("");
   const [transferredOn, setTransferredOn] = useState("");
   const [donorNote, setDonorNote] = useState("");
-
-  useEffect(() => {
-    const requested = searchParams.get("method");
-    if (requested === "direct" || requested === "paystack") {
-      setMethod(requested);
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     void (async () => {

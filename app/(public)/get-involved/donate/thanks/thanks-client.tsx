@@ -15,25 +15,21 @@ export default function DonateThanksClient() {
   const reference =
     searchParams.get("reference") ?? searchParams.get("trxref") ?? "";
   const mode = searchParams.get("mode");
-  const [status, setStatus] = useState<ConfirmStatus>("loading");
+  const [status, setStatus] = useState<ConfirmStatus>(
+    !reference ? "error" : mode === "monthly" ? "success" : "loading",
+  );
   const [amountLabel, setAmountLabel] = useState<string | null>(null);
   const [emailSent, setEmailSent] = useState(false);
-  const [message, setMessage] = useState("Confirming your donation…");
+  const [message, setMessage] = useState(
+    !reference
+      ? "Missing donation reference. If you completed payment, check your email or contact GGI with your receipt."
+      : mode === "monthly"
+        ? "Thank you. We’ve recorded your interest in monthly giving and will follow up when recurring billing is available."
+        : "Confirming your donation…",
+  );
 
   useEffect(() => {
-    if (!reference) {
-      setStatus("error");
-      setMessage(
-        "Missing donation reference. If you completed payment, check your email or contact GGI with your receipt.",
-      );
-      return;
-    }
-
-    if (mode === "monthly") {
-      setStatus("success");
-      setMessage(
-        "Thank you. We’ve recorded your interest in monthly giving and will follow up when recurring billing is available.",
-      );
+    if (!reference || mode === "monthly") {
       return;
     }
 

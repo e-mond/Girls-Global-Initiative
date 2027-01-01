@@ -7,16 +7,17 @@
 
 ## Current Phase
 
-* **Final Project Completion, Production Readiness & Outstanding Work Closure**
-* **Status:** Verified on `feature/final-production-readiness` — ready for PR review & merge
-* **Previous phase:** Full Product Completion & Notifications (merged to `main` @ `4c40a35` via PR #62)
-* **Current branch:** `feature/final-production-readiness`
+* **Final Automated Project Completion, Next.js 16 Upgrade & Formal Closure**
+* **Status:** Verified on `feature/upgrade-nextjs-16` — ready for PR review & merge
+* **Previous phase:** Final Production Readiness (merged to `main` @ `2a01886` via PR #63)
+* **Current branch:** `feature/upgrade-nextjs-16`
 * **Repository:** `e-mond/Girls-Global-Initiative`
-* **Current objective:** Merge `feature/final-production-readiness` after CI passes; await GGI approval for production migration `0015_admin_notifications.sql` and major dependency upgrade tracks.
+* **Current objective:** Merge `feature/upgrade-nextjs-16` after CI passes; await GGI approval for production migration `0015_admin_notifications.sql` and Paystack production secret configuration.
 * **Status breakdown:**
-  * `Implemented` & `Verified`: `next@15.5.31` / `eslint-config-next@15.5.31` + `source-map-js` security patch (resolving 4 advisories), gallery CI hydration stabilization (`93/93` Playwright, `1/1` Cypress, `0` flaky), `wrangler.jsonc` / env inventory reconciliation, and full production release checklist.
-  * `Awaiting GGI approval`: Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres; scheduling isolated major upgrades (`next@16`, `nodemailer@11`).
-  * `Awaiting configuration`: Owner verification of Cloudflare Worker production secrets (`DATABASE_URL`, `AUTH_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMTP_PASS`).
+  * `Implemented` & `Verified`: Next.js `16.5.3` + `eslint-config-next@16.5.3` + `@opennextjs/cloudflare@1.21.2` upgrade (clearing all `next`, `postcss`, and `source-map-js` advisories), React 19 ESLint cleanups (`0` errors, `0` warnings), [`GGI_HANDOVER_AND_OPERATIONS_GUIDE.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_HANDOVER_AND_OPERATIONS_GUIDE.md), and live `https://girlsglobalinitiative.org` readiness probe (`database: ok`, `authSecret: ok`, `smtp: ok`, `paystack: missing`).
+  * `Awaiting GGI approval`: Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres after snapshot backup.
+  * `Awaiting configuration`: Setting `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_WEBHOOK_SECRET` in Cloudflare Worker Settings (`paystack: missing` observed on `/api/ready`).
+  * `Deferred`: `nodemailer@11` upgrade (blocked by `next-auth@5.0.0-beta.32` `peerDependencies: "^7.0.7 || ^8.0.5"`).
 
 ---
 

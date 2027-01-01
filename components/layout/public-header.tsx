@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Heart, Menu, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
@@ -36,8 +36,28 @@ function linkIsActive(pathname: string, href: string) {
  */
 export function PublicHeader() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const [aboutOpenPath, setAboutOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const aboutOpen = aboutOpenPath === pathname;
+  const setOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) =>
+      setOpenPath((prev) => {
+        const current = prev === pathname;
+        const resolved = typeof next === "function" ? next(current) : next;
+        return resolved ? pathname : null;
+      }),
+    [pathname],
+  );
+  const setAboutOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) =>
+      setAboutOpenPath((prev) => {
+        const current = prev === pathname;
+        const resolved = typeof next === "function" ? next(current) : next;
+        return resolved ? pathname : null;
+      }),
+    [pathname],
+  );
   const menuId = useId();
   const aboutMenuId = useId();
   const aboutRef = useRef<HTMLDivElement>(null);
@@ -49,11 +69,6 @@ export function PublicHeader() {
   );
 
   useFocusTrap(open, mobileMenuRef, menuButtonRef);
-
-  useEffect(() => {
-    setOpen(false);
-    setAboutOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     if (!open) {
@@ -70,7 +85,7 @@ export function PublicHeader() {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   useEffect(() => {
     if (!aboutOpen) {
@@ -100,7 +115,7 @@ export function PublicHeader() {
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [aboutOpen]);
+  }, [aboutOpen, setAboutOpen]);
 
   return (
     <header className="sticky top-0 z-40 bg-transparent px-3 pt-3 sm:px-4 sm:pt-4 lg:px-6">

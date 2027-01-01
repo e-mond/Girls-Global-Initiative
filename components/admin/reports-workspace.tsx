@@ -66,7 +66,13 @@ export function ReportsWorkspace() {
   }, []);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   function selectItem(item: ReportItem) {

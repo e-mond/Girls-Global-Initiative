@@ -26,23 +26,34 @@ const AdminShellContext = createContext<AdminShellContextValue | null>(null);
 
 export function AdminShellProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileNavPath === pathname;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(COLLAPSE_KEY);
-      if (stored === "1") setSidebarCollapsed(true);
-    } catch {
-      // Ignore storage access errors.
-    }
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const stored = window.localStorage.getItem(COLLAPSE_KEY);
+        if (stored === "1") setSidebarCollapsed(true);
+      } catch {
+        // Ignore storage access errors.
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
-  const openMobileNav = useCallback(() => setMobileNavOpen(true), []);
+  const closeMobileNav = useCallback(() => setMobileNavPath(null), []);
+  const openMobileNav = useCallback(
+    () => setMobileNavPath(pathname),
+    [pathname],
+  );
   const toggleMobileNav = useCallback(
-    () => setMobileNavOpen((value) => !value),
-    [],
+    () => setMobileNavPath((prev) => (prev === pathname ? null : pathname)),
+    [pathname],
   );
   const toggleSidebarCollapsed = useCallback(() => {
     setSidebarCollapsed((value) => {
@@ -57,13 +68,9 @@ export function AdminShellProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setMobileNavOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!mobileNavOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileNavOpen(false);
+      if (event.key === "Escape") setMobileNavPath(null);
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";

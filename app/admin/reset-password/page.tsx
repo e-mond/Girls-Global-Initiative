@@ -27,15 +27,14 @@ function ResetPasswordForm() {
 
   useEffect(() => {
     if (!token) {
-      setChecking(false);
       return;
     }
 
     let cancelled = false;
-    setChecking(true);
-    setLinkError(null);
 
     void (async () => {
+      setChecking(true);
+      setLinkError(null);
       try {
         const response = await fetch(
           `/api/admin/password-reset/confirm?token=${encodeURIComponent(token)}`,

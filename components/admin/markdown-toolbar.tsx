@@ -47,19 +47,67 @@ function prefixLines(
   };
 }
 
+type TextMutator = (
+  value: string,
+  start: number,
+  end: number,
+) => { next: string; selectionStart: number; selectionEnd: number };
+
+const MARKDOWN_ACTIONS: Array<{
+  label: string;
+  title: string;
+  mutator: TextMutator;
+}> = [
+  {
+    label: "B",
+    title: "Bold",
+    mutator: (v, s, e) => wrapSelection(v, s, e, "**", "**", "bold text"),
+  },
+  {
+    label: "I",
+    title: "Italic",
+    mutator: (v, s, e) => wrapSelection(v, s, e, "*", "*", "italic text"),
+  },
+  {
+    label: "H2",
+    title: "Heading",
+    mutator: (v, s, e) => prefixLines(v, s, e, "## "),
+  },
+  {
+    label: "H3",
+    title: "Subheading",
+    mutator: (v, s, e) => prefixLines(v, s, e, "### "),
+  },
+  {
+    label: "• List",
+    title: "Bullet list",
+    mutator: (v, s, e) => prefixLines(v, s, e, "- "),
+  },
+  {
+    label: "1. List",
+    title: "Numbered list",
+    mutator: (v, s, e) => prefixLines(v, s, e, "1. "),
+  },
+  {
+    label: "Link",
+    title: "Link",
+    mutator: (v, s, e) =>
+      wrapSelection(v, s, e, "[", "](/path-or-url)", "link text"),
+  },
+  {
+    label: "Quote",
+    title: "Block quote",
+    mutator: (v, s, e) => prefixLines(v, s, e, "> "),
+  },
+];
+
 /** Lightweight Markdown formatting controls for CMS body fields (safe subset). */
 export function MarkdownToolbar({
   value,
   onChange,
   textareaRef,
 }: MarkdownToolbarProps) {
-  function apply(
-    mutator: (
-      value: string,
-      start: number,
-      end: number,
-    ) => { next: string; selectionStart: number; selectionEnd: number },
-  ) {
+  function apply(mutator: TextMutator) {
     const el = textareaRef?.current;
     const start = el?.selectionStart ?? value.length;
     const end = el?.selectionEnd ?? value.length;
@@ -72,65 +120,13 @@ export function MarkdownToolbar({
     });
   }
 
-  const actions: Array<{
-    label: string;
-    title: string;
-    run: () => void;
-  }> = [
-    {
-      label: "B",
-      title: "Bold",
-      run: () =>
-        apply((v, s, e) => wrapSelection(v, s, e, "**", "**", "bold text")),
-    },
-    {
-      label: "I",
-      title: "Italic",
-      run: () =>
-        apply((v, s, e) => wrapSelection(v, s, e, "*", "*", "italic text")),
-    },
-    {
-      label: "H2",
-      title: "Heading",
-      run: () => apply((v, s, e) => prefixLines(v, s, e, "## ")),
-    },
-    {
-      label: "H3",
-      title: "Subheading",
-      run: () => apply((v, s, e) => prefixLines(v, s, e, "### ")),
-    },
-    {
-      label: "• List",
-      title: "Bullet list",
-      run: () => apply((v, s, e) => prefixLines(v, s, e, "- ")),
-    },
-    {
-      label: "1. List",
-      title: "Numbered list",
-      run: () => apply((v, s, e) => prefixLines(v, s, e, "1. ")),
-    },
-    {
-      label: "Link",
-      title: "Link",
-      run: () =>
-        apply((v, s, e) =>
-          wrapSelection(v, s, e, "[", "](/path-or-url)", "link text"),
-        ),
-    },
-    {
-      label: "Quote",
-      title: "Block quote",
-      run: () => apply((v, s, e) => prefixLines(v, s, e, "> ")),
-    },
-  ];
-
   return (
     <div
       className="flex flex-wrap gap-1 rounded-t-xl border border-b-0 border-border-default bg-bg-base p-2"
       role="toolbar"
       aria-label="Text formatting"
     >
-      {actions.map((action) => (
+      {MARKDOWN_ACTIONS.map((action) => (
         <Button
           key={action.title}
           type="button"
@@ -139,7 +135,7 @@ export function MarkdownToolbar({
           title={action.title}
           aria-label={action.title}
           className="h-8 min-w-8 px-2 font-semibold"
-          onClick={action.run}
+          onClick={() => apply(action.mutator)}
         >
           {action.label === "B" ? (
             <span className="font-bold">B</span>
