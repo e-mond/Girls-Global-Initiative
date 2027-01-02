@@ -40,30 +40,31 @@ Organisational copy used on the site is drawn from GGI’s approved brand and co
 
 Visitor-facing pages currently include:
 
-- Homepage (story, pillars, founder spotlight, communities, news, events, get involved, newsletter)
+- Homepage (story, pillars, founder spotlight, communities, news, CMS-backed Events carousel, curated Gallery, get involved, newsletter)
 - Our Story
 - What We Do and four pillar detail pages
 - Programmes and Impact
 - Founder and Team
 - Communities / Where We Work
-- Gallery, News, and Events
+- Gallery (masonry layout with category filters and accessible lightbox), News, Events, and Reports (`/reports`, `/reports/[slug]`)
 - Get Involved (donate, volunteer, advocate)
 - Partner and Contact
 - Newsletter confirm and unsubscribe flows
+- Legal and accessibility pages (`/privacy`, `/terms`, `/accessibility`)
 
 ### Staff administration
 
 Authorised GGI staff sign in to a protected back-office to manage:
 
 - Dashboard (operational overview and attention items)
-- Content (pillars, team, gallery, news, events, testimonials, advocacy, challenge tags)
-- Media library
-- Submissions (volunteer, partnership, contact) with status workflow
-- Donations (Paystack-synced records; no card data stored)
-- Newsletter subscribers
+- Notifications & Preferences (`/admin/notifications`, topbar bell with 60s visibility-aware polling)
+- Content (pillars, team, gallery, news, events, reports, testimonials, advocacy, challenge tags)
+- Media library (magic-byte validated uploads, Cloudinary delivery)
+- Submissions (volunteer, partnership, contact) with status workflow and filtered CSV export
+- Donations (Paystack webhook-verified & direct MoMo transfer verification/rejection with confirmation)
+- Newsletter subscribers & broadcast
 - Staff users and roles (Administrator / Editor)
-- Site settings
-- Audit log
+- Site settings, Privacy / Data-Subject requests (`/admin/privacy`), and Audit log (`/admin/audit`)
 
 Access to protected routes and APIs is enforced server-side. Hiding a sidebar link is not authorisation.
 
@@ -101,16 +102,17 @@ Verified against this repository:
 
 | Area | Technology |
 | --- | --- |
-| App framework | Next.js 15 (App Router), React 19, TypeScript |
+| App framework | Next.js `16.5.3` (App Router), React `19.1.0`, TypeScript |
 | Styling | Tailwind CSS 4, shadcn/ui button foundation |
 | Icons | Lucide React |
 | Motion | Framer Motion (respects reduced motion) |
-| Database | Neon Postgres via Drizzle ORM |
-| Auth | Auth.js / NextAuth (staff back-office) |
-| Validation | Zod |
+| Database | Neon Postgres via Drizzle ORM (`drizzle-orm` `0.45.2`) |
+| Auth | Auth.js / NextAuth (`5.0.0-beta.32`, staff back-office) |
+| Validation | Zod `4.x` |
 | Email | Nodemailer / SMTP (SekoFund-style env vars) |
-| Donations | Paystack (hosted checkout + signed webhook) |
-| Media | Local metadata storage; Cloudinary env prepared |
+| Donations | Paystack (hosted checkout + HMAC-SHA512 webhook) + Direct MoMo transfer |
+| Media | Cloudinary signed uploads + `res.cloudinary.com` delivery (DB metadata + local fallback) |
+| Hosting adapter | Cloudflare Workers via `@opennextjs/cloudflare` `1.21.2` |
 | Mocking | MSW at the HTTP boundary for offline/dev |
 | Tests | Playwright (`npm run test`), Cypress (`npm run test:e2e`) |
 | Containers | Docker / Docker Compose |
@@ -278,12 +280,22 @@ Treat production migration commands with care. Prefer applying migrations in a c
 ## Testing
 
 ```bash
-npm run lint          # ESLint
-npm run type-check    # TypeScript (tsc --noEmit)
-npm run test          # Playwright unit/smoke
-npm run test:e2e      # Cypress end-to-end smoke
-npm run build         # Production build
+npm run lint              # ESLint (0 errors, 0 warnings)
+npm run type-check        # TypeScript (tsc --noEmit)
+npm run test              # Playwright unit/smoke/responsive (93 tests)
+npm run test:e2e          # Cypress end-to-end smoke
+npm run build             # Next.js production build
+npm run cf:build          # OpenNext Cloudflare Worker bundle (.open-next/worker.js)
 ```
+
+---
+
+## Troubleshooting
+
+- **Missing Neon tables for notifications (`/admin/notifications` shows degraded banner):** Apply `db/migrations/0015_admin_notifications.sql` (`npm run db:migrate`) after taking a Neon snapshot backup.
+- **Paystack checkout disabled / `/api/ready` shows `"paystack":"missing"`:** Set `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_WEBHOOK_SECRET` in `.env.local` or Cloudflare Worker Secrets (Direct MoMo transfer remains available).
+- **Windows `npm` execution policy error:** Run `npm.cmd` / `npx.cmd` in Windows PowerShell.
+- **Stale assets after Cloudflare deploy:** Purge the Cloudflare zone cache after deployment (see [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)).
 
 ---
 
@@ -324,24 +336,22 @@ Use approved GGI sources (`content reference.md` / brand materials) and CMS-publ
 
 ### Completed
 
-- Public site foundations, brand system, and content pages
-- Staff authentication, RBAC, CMS, media, submissions, newsletter, donations, users/settings/audit
-- Production readiness probes and deployment runbook
-- Public UI revamp (nav, heroes, gallery/news/events, motion)
-- Admin workspace UI revamp (shell, icons, logout, notifications, page polish)
+- Public site foundations, brand system, and content pages (including Reports, Gallery masonry + lightbox, and homepage Events carousel + curated Gallery)
+- Staff authentication, RBAC, CMS, media, submissions, newsletter, donations, notifications & preferences, users/settings/privacy/audit log
+- Security hardening (Paystack HMAC-SHA512 webhook + amount/currency checks, SSRF PDF host allowlist, magic-byte upload validation, Next.js `16.5.3` + React 19 ESLint cleanups)
+- Live Cloudflare Workers deployment at `https://girlsglobalinitiative.org` (`database: ok`, `authSecret: ok`, `smtp: ok`)
 
-### In progress / pending credentials
+### Awaiting owner-controlled production actions
 
-- Live Paystack / SMTP / Cloudinary credentials from GGI
-- Production DNS and hosting handoff
-- Seeding and publishing live CMS content (news, events, gallery)
+- Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres after a confirmed Neon snapshot backup
+- Configuring live `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_WEBHOOK_SECRET` in Cloudflare Worker Secrets (`paystack: missing` on live `/api/ready`)
 
-### Planned
+### Deferred / Planned
 
-- Features only when approved in BRD/PRD and tracked in `progress-tracker.md`
+- `nodemailer@11` upgrade (blocked by `next-auth@5.0.0-beta.32` `peerDependencies: "^7.0.7 || ^8.0.5"`; see [docs/engineering/DEPENDENCY_UPGRADE_PLAN.md](docs/engineering/DEPENDENCY_UPGRADE_PLAN.md))
 - Monthly recurring billing (Phase 2 intent already captured on donations)
 
-Track day-to-day implementation status in `progress-tracker.md`.
+Track day-to-day implementation status in `progress-tracker.md` and operational guides in `docs/engineering/`.
 
 ---
 

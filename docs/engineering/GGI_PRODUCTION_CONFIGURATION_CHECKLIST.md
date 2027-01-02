@@ -7,9 +7,10 @@
 ---
 
 ## 1. Pre-Migration Backup and Verification
-- [ ] **Awaiting GGI approval:** Take a Neon Postgres branch/snapshot backup before running schema changes.
-- [ ] Verify `0014_content_programme_status.sql` is already applied in the target Neon production database.
-- [ ] Confirm `users` table exists with `id uuid PRIMARY KEY` (referenced by both new tables via `ON DELETE CASCADE`).
+- **Verified Production Target (Read-Only Check, 2 Jan 2027):** Host `ep-little-forest-zafeu8yj-pooler.c-2.eu-west-2.aws.neon.tech`, database `neondb` (`sslmode=require`).
+- **Observed Schema State:** `users` table present; `drizzle.__drizzle_migrations` has 15 entries (`0000`–`0014`); `admin_notification_reads` and `admin_notification_preferences` are **not yet applied** (0 partial objects).
+- **Stage B Safeguard Status:** Execution stopped safely prior to running SQL because `neonctl` / `NEON_API_KEY` is not available in the workspace to create and confirm a Neon snapshot backup.
+- [ ] **Awaiting GGI approval:** Create and confirm a Neon Postgres snapshot/branch backup in Neon Console before running `0015_admin_notifications.sql`.
 
 ## 2. Migration Execution Instructions (Do NOT run automatically without owner approval)
 ```bash
