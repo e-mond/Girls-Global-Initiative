@@ -28,9 +28,7 @@ npm run deploy
 # → opennextjs-cloudflare build && opennextjs-cloudflare deploy
 ```
 
-Use the maintained Next.js 15 line with OpenNext 1.20.13 or newer. The adapter
-patch corrects the old Next.js 15 support-date check and includes newer manifest
-handling. See the [upstream release notes](https://github.com/opennextjs/opennextjs-cloudflare/releases).
+The project uses **Next.js `16.5.3`** with **`@opennextjs/cloudflare` `1.21.2`** (which officially supports `next >= 15.5.31 <16 || >= 16.5.2`). See the [upstream release notes](https://github.com/opennextjs/opennextjs-cloudflare/releases).
 
 CI boots the built Worker after packaging and checks the homepage, health endpoint
 and unauthenticated staff API protection. A successful bundle alone does not prove
@@ -121,6 +119,8 @@ must show `"authSecret":"ok"` and `"database":"ok"`. Until then, login will 500.
 | `ORG_ACCOUNT_NAME` | Text / vars | e.g. `Philomena Larbi` |
 | `ORG_TRANSFER_NOTES` | Text / vars | Optional transfer narration guidance |
 | `ORG_BANK_NAME` / `ORG_ACCOUNT_NUMBER` | Text / vars | Add when bank details are published |
+| `REPORTS_ALLOWED_PDF_HOSTS` | Text / vars | Optional comma-separated extra HTTPS hosts for PDF extraction |
+| `STAFF_NOTIFY_EMAIL` | Text / vars | Optional staff alert recipient inbox |
 
 Do **not** put secrets only in `.env.local` — that file never reaches Cloudflare.
 If you have multiple Cloudflare accounts, set secrets on the account that owns

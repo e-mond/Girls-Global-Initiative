@@ -7,16 +7,16 @@
 
 ## Current Phase
 
-* **Final Automated Project Completion, Next.js 16 Upgrade & Formal Closure**
-* **Status:** Verified on `feature/upgrade-nextjs-16` — ready for PR review & merge
-* **Previous phase:** Final Production Readiness (merged to `main` @ `2a01886` via PR #63)
-* **Current branch:** `feature/upgrade-nextjs-16`
+* **Final Project Completion, Production Migration Preflight & GitHub Documentation Audit**
+* **Status:** Verified on `feature/docs-audit-and-closure` — ready for PR review & merge
+* **Previous phase:** Next.js 16.5.3 + OpenNext 1.21.2 Upgrade (merged to `main` @ `98c6014` via PR #64)
+* **Current branch:** `feature/docs-audit-and-closure`
 * **Repository:** `e-mond/Girls-Global-Initiative`
-* **Current objective:** Merge `feature/upgrade-nextjs-16` after CI passes; await GGI approval for production migration `0015_admin_notifications.sql` and Paystack production secret configuration.
+* **Current objective:** Merge documentation audit & closure PR, then execute owner-backed Neon snapshot + migration `0015_admin_notifications.sql` and Paystack secret configuration.
 * **Status breakdown:**
-  * `Implemented` & `Verified`: Next.js `16.5.3` + `eslint-config-next@16.5.3` + `@opennextjs/cloudflare@1.21.2` upgrade (clearing all `next`, `postcss`, and `source-map-js` advisories), React 19 ESLint cleanups (`0` errors, `0` warnings), [`GGI_HANDOVER_AND_OPERATIONS_GUIDE.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_HANDOVER_AND_OPERATIONS_GUIDE.md), and live `https://girlsglobalinitiative.org` readiness probe (`database: ok`, `authSecret: ok`, `smtp: ok`, `paystack: missing`).
-  * `Awaiting GGI approval`: Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres after snapshot backup.
-  * `Awaiting configuration`: Setting `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_WEBHOOK_SECRET` in Cloudflare Worker Settings (`paystack: missing` observed on `/api/ready`).
+  * `Implemented` & `Verified`: Full GitHub-wide documentation audit ([`GGI_DOCUMENTATION_AUDIT_REPORT.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/engineering/GGI_DOCUMENTATION_AUDIT_REPORT.md)), updated [`README.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/README.md), [`docs/CLOUDFLARE.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/CLOUDFLARE.md), [`docs/DEPLOYMENT-RUNBOOK.md`](file:///c:/Users/eddie/OneDrive/Desktop/GGI/docs/DEPLOYMENT-RUNBOOK.md), and read-only Neon preflight (`ep-little-forest-zafeu8yj-pooler.c-2.eu-west-2.aws.neon.tech` / `neondb`: `0000`–`0014` applied, `0015` unapplied).
+  * `Blocked` (Safeguard Stop): Executing `db/migrations/0015_admin_notifications.sql` on production Neon Postgres stopped at Stage B because no `neonctl` / `NEON_API_KEY` backup tool is available to create and confirm a Neon snapshot.
+  * `Awaiting configuration`: Setting `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_WEBHOOK_SECRET` in Cloudflare Worker Settings (`paystack: missing` observed on live `/api/ready`).
   * `Deferred`: `nodemailer@11` upgrade (blocked by `next-auth@5.0.0-beta.32` `peerDependencies: "^7.0.7 || ^8.0.5"`).
 
 ---

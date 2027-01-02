@@ -23,7 +23,7 @@ Never commit real secrets. Use platform secret stores / `.env.local` (gitignored
 
 ## Pre-deploy checklist
 
-1. Apply Drizzle migrations (`npm run db:migrate`) against Neon (include `0009`+).
+1. Apply Drizzle migrations (`npm run db:migrate`) against Neon (through `0015_admin_notifications.sql` after taking a Neon snapshot backup).
 2. Seed the first administrator (`npm run db:seed-admin`) if needed.
 3. Confirm `AUTH_SECRET` and `AUTH_URL` are set.
 4. Confirm Paystack webhook URL points to `/api/donations/webhook`.
@@ -98,8 +98,7 @@ Do **not** use `npx wrangler preview` as the production deploy command.
 Error 1102 / resource limits: `docs/ERROR-1102-INVESTIGATION.md`.  
 Standard Node / Vercel / Docker alternative (preview first): `docs/NODE-DEPLOYMENT.md`.
 
-Apply migration `0011_content_status_indexes` (`npm run db:migrate`) so public
-published-content queries can use status indexes.
+Ensure all migrations through `0015_admin_notifications.sql` (`npm run db:migrate`) are applied so public published-content indexes and persistent admin notifications work cleanly.
 
 Required production vars include:
 
